@@ -27,6 +27,7 @@
 
 <script setup lang="ts">
 import type { DeepPartial } from 'quasar'
+import { handleError } from '@/boot/errors'
 import { useResource, useResources } from '@/composables/useResources'
 import type { Category, ResourceIdentifierObject } from '@/store/model'
 import CategoriesField from './CategoriesField.vue'
@@ -40,12 +41,13 @@ const { update: updateCategory, create: createCategory, remove: removeCategory }
 const update = (category: DeepPartial<Category> & ResourceIdentifierObject) => {
   return save(() => updateCategory(category))
 }
-const create = async (category: DeepPartial<Category>) => {
-  await save(() => createCategory(category))
-  await load()
-}
-const remove = async (category: Category) => {
-  await save(() => removeCategory(category.id))
-  await load()
-}
+const create = (category: DeepPartial<Category>) => save(async () => {
+  await createCategory(category)
+  // A failed refresh must not replay a successful mutation.
+  await load().catch(handleError)
+})
+const remove = (category: Category) => save(async () => {
+  await removeCategory(category.id)
+  await load().catch(handleError)
+})
 </script>

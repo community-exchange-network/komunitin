@@ -211,6 +211,7 @@ const routes: RouteRecordRaw[] = [
         path: '/groups/:code/members/:memberCode/transactions/send',
         props: route => ({code: route.params.code, direction: "send"}),
         name: 'CreateTransactionSend',
+        meta: { pageRoot: true },
         component: () => import('../pages/transactions/CreateTransaction.vue'),
         children: [
           {
@@ -237,6 +238,7 @@ const routes: RouteRecordRaw[] = [
         path: '/groups/:code/members/:memberCode/transactions/receive',
         props: route => ({code: route.params.code, direction: "receive"}),
         name: 'CreateTransactionReceive',
+        meta: { pageRoot: true },
         component: () => import('../pages/transactions/CreateTransaction.vue'),
         children: [
           {
@@ -269,6 +271,7 @@ const routes: RouteRecordRaw[] = [
         path: '/groups/:code/members/:memberCode/transactions/transfer',
         props: route => ({code: route.params.code, direction: "transfer"}),
         name: 'CreateTransactionTransfer',
+        meta: { pageRoot: true },
         component: () => import('../pages/transactions/CreateTransaction.vue'),
         children: [
           {
@@ -396,6 +399,8 @@ export default routes;
 
 declare module 'vue-router' {
   interface RouteMeta {
+    /** Mark a named route to keep its page mounted across child routes. */
+    pageRoot?: boolean
     /**
      * If true, the route is public and does not require authentication.
      */

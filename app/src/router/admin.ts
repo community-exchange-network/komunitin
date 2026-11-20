@@ -55,7 +55,9 @@ export const adminRoutes: RouteRecordRaw[] = [
       },
       {
         path: 'settings',
+        name: 'CommunitySettings',
         props: true,
+        meta: { pageRoot: true },
         component: () => import('../pages/admin/settings/EditGroupSettings.vue'),
         children: communitySettingsRoutes,
       },

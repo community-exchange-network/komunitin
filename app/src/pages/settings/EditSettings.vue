@@ -141,7 +141,7 @@
           </div>
         </div>
         <save-changes
-          ref="changes"
+          :state="changes"
           class="q-my-xl"
         />
       </div>
@@ -172,6 +172,7 @@ import { useLocale } from "../../boot/i18n"
 import { watchDebounced } from "@vueuse/shared";
 import { currencySettingsToAccountSettingsAttributes, useEffectiveSettings } from '@/composables/accountSettings';
 import { useResource } from '@/composables/useResources';
+import { useSaveChanges } from '@/composables/useSaveChanges'
 import { useEditableMember, useEditableMemberUser } from '@/composables/editableMember';
 import { isEqual } from 'lodash-es';
 
@@ -239,7 +240,7 @@ const langOptions = computed(() => {
   return (Object.keys(langs) as LangName[]).map((lang: LangName) => ({label: langs[lang].label, value: lang}))
 })
 
-const changes = ref<typeof SaveChanges>()
+const changes = useSaveChanges()
 
 const saveAccountSettings = async (resource: DeepPartial<AccountSettings>) => {
   const fn = () => store.dispatch("account-settings/update", {
@@ -247,7 +248,7 @@ const saveAccountSettings = async (resource: DeepPartial<AccountSettings>) => {
     group: actualCode.value,
     resource
   })
-  await changes.value?.save(fn)
+  await changes.save(fn)
 }
 
 const saveUser = async (resource: DeepPartial<User>) => {
@@ -256,7 +257,7 @@ const saveUser = async (resource: DeepPartial<User>) => {
     group: actualCode.value,
     resource
   })
-  await changes.value?.save(fn)
+  await changes.save(fn)
 }
 
 const saveMemberUser = async (resource: DeepPartial<MemberUser>) => {
@@ -265,7 +266,7 @@ const saveMemberUser = async (resource: DeepPartial<MemberUser>) => {
     group: actualCode.value,
     resource
   })
-  await changes.value?.save(fn)
+  await changes.save(fn)
 }
 
 // Account settings
@@ -317,7 +318,7 @@ const saveAccount = async (resource: DeepPartial<Account>, loading: Ref<boolean>
   try {
     loading.value = true
     const fn = () => updateAccount(resource)
-    await changes.value?.save(fn)
+    await changes.save(fn)
   } finally {
     loading.value = false
   }

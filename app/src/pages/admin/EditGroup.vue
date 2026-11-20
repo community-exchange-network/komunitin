@@ -27,7 +27,7 @@
           @update:currency="saveCurrency"
         />
         <save-changes
-          ref="changes"
+          :state="changes"
           class="q-mt-lg"
         />
       </div>
@@ -39,7 +39,8 @@ import { useStore } from "vuex";
 import EditGroupForm from "./EditGroupForm.vue"
 import PageHeader from "@/layouts/PageHeader.vue";
 import SaveChanges from "@/components/SaveChanges.vue";
-import { computed, ref, watch } from "vue";
+import { computed, watch } from "vue";
+import { useSaveChanges } from '@/composables/useSaveChanges'
 import type { Contact, Currency, Group } from "@/store/model";
 
 const store = useStore()
@@ -63,11 +64,11 @@ const currency = computed<Partial<Currency["attributes"]> | undefined>(() => {
     : group.value?.currency?.attributes
 })
 
-const changes = ref<typeof SaveChanges>()
+const changes = useSaveChanges()
 
 const saveGroup = (group: Group) => {
   const { name, description, access, image, address, location } = group.attributes
-  changes.value?.save(async () => {
+  return changes.save(async () => {
     return await store.dispatch("groups/update", {
       group: group.attributes.code,
       resource: {
@@ -84,7 +85,7 @@ const saveGroup = (group: Group) => {
   })
 }
 const saveContacts = (contacts: Contact[]) => {
-  changes.value?.save(async () => {
+  return changes.save(async () => {
     return await store.dispatch("groups/update", {
       group: props.code,
       resource: {
@@ -96,16 +97,17 @@ const saveContacts = (contacts: Contact[]) => {
   })
 }
 const saveCurrency = (currency: Partial<Currency["attributes"]>) => {
-  changes.value?.save(async () => {
-    if (group.value?.attributes.status === "pending") {
+  const currentGroup = group.value
+  return changes.save(async () => {
+    if (currentGroup?.attributes.status === "pending") {
       return await store.dispatch("groups/update", {
         group: props.code,
         resource: {
           attributes: {
             meta: {
-              ...group.value.attributes.meta,
+              ...currentGroup.attributes.meta,
               request: {
-                ...group.value.attributes.meta?.request,
+                ...currentGroup.attributes.meta?.request,
                 currency
               }
             }

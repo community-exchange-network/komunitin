@@ -15,7 +15,7 @@
         @update:member="saveMember"
       />
       <save-changes
-        ref="changes"
+        :state="changes"
         class="q-mt-lg"
       />
     </q-page>
@@ -26,7 +26,8 @@ import PageHeader from "../../layouts/PageHeader.vue"
 import ProfileForm from "./ProfileForm.vue"
 import SaveChanges from "../../components/SaveChanges.vue"
 
-import { computed, ref } from "vue"
+import { computed } from "vue"
+import { useSaveChanges } from '@/composables/useSaveChanges'
 import type { DeepPartial } from "quasar"
 
 import type { Member } from "../../store/model"
@@ -47,13 +48,13 @@ const email = computed(() => memberUser.value?.user.attributes.email)
 const actualCode = computed(() => member.value?.group.attributes.code)
 const actualMemberCode = computed(() => member.value?.attributes.code)
 
-const changes = ref<typeof SaveChanges>()
+const changes = useSaveChanges()
 
 const saveMember = async (resource: DeepPartial<Member>) => {
   const fn = () => updateMember({
     attributes: resource.attributes
   })
-  await changes.value?.save(fn)
+  await changes.save(fn)
 }
 
 </script>

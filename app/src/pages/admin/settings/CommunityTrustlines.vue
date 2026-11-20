@@ -12,6 +12,7 @@
 import { onMounted, ref } from 'vue'
 import { useStore } from 'vuex'
 import type { DeepPartial } from 'quasar'
+import { handleError } from '@/boot/errors'
 import { useResource, useResources } from '@/composables/useResources'
 import type { Trustline } from '@/store/model'
 import TrustlinesField, { type ExtendedTrustline } from './TrustlinesField.vue'
@@ -37,8 +38,8 @@ onMounted(load)
 const update = (line: DeepPartial<Trustline>) => {
   return save(() => updateTrustline(line))
 }
-const create = async (line: DeepPartial<Trustline>) => {
-  await save(() => createTrustline(line))
-  await load()
-}
+const create = (line: DeepPartial<Trustline>) => save(async () => {
+  await createTrustline(line)
+  await load().catch(handleError)
+})
 </script>

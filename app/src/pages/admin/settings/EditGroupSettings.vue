@@ -16,15 +16,19 @@
         </div>
         <q-separator v-if="wide" vertical />
         <div class="col" :class="wide ? 'q-pa-lg' : 'q-pa-md'">
-          <div v-if="wide || !isIndex">
-            <router-view
-              v-if="loaded"
-              :key="route.path"
-              :settings-context="settingsContext"
-            />
+          <div v-show="showSection">
+            <router-view v-slot="{ Component }">
+              <!-- The desktop index and signup route share one cached section. -->
+              <keep-alive>
+                <component
+                  :is="loaded && showSection ? Component : null"
+                  :settings-context="settingsContext"
+                />
+              </keep-alive>
+            </router-view>
             <q-inner-loading :showing="!loaded" color="icon" />
+            <save-changes :state="changes" v-show="loaded" class="q-pt-xl q-pb-md q-px-sm" />
           </div>
-          <save-changes ref="changes" v-show="loaded && (wide || !isIndex)" class="q-pt-xl q-pb-md q-px-sm" />
         </div>
       </div>
     </q-page>
@@ -32,7 +36,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useQuasar } from 'quasar'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
@@ -40,6 +44,7 @@ import PageHeader from '@/layouts/PageHeader.vue'
 import CommunitySettingsNav from './CommunitySettingsNav.vue'
 import SaveChanges from '@/components/SaveChanges.vue'
 import { useCommunitySettingsContext } from '@/composables/useCommunitySettings'
+import { useSaveChanges } from '@/composables/useSaveChanges'
 
 const props = defineProps<{ code: string }>()
 const route = useRoute()
@@ -48,6 +53,7 @@ const q = useQuasar()
 const wide = computed(() => q.screen.gt.sm)
 const indexPath = computed(() => `/groups/${props.code}/admin/settings`)
 const isIndex = computed(() => route.path === indexPath.value)
+const showSection = computed(() => wide.value || !isIndex.value)
 
 // QPage supplies the layout offset, including any banner below the toolbar.
 const pageStyle = (offset: number, height: number) => ({
@@ -55,8 +61,8 @@ const pageStyle = (offset: number, height: number) => ({
   '--page-offset': `${offset}px`
 })
 
-const changes = ref<InstanceType<typeof SaveChanges>>()
-const settingsContext = useCommunitySettingsContext(() => props.code, action => changes.value!.save(action))
+const changes = useSaveChanges()
+const settingsContext = useCommunitySettingsContext(() => props.code, changes.save)
 const { loaded } = settingsContext
 
 </script>

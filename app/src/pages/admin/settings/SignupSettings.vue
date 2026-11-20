@@ -90,7 +90,7 @@ const requireAcceptTerms = ref(groupSettings.value.attributes.requireAcceptTerms
 const terms = ref(groupSettings.value.attributes.terms ?? '')
 const minOffers = ref(groupSettings.value.attributes.minOffers ?? 0)
 const minNeeds = ref(groupSettings.value.attributes.minNeeds ?? 0)
-// QInput also flushes its debounced value when the section is closed.
+// QInput's debounce continues while cached and flushes on blur or unmount.
 const updateTerms = (value: string | number | null) => {
   terms.value = String(value ?? '')
   return saveGroupSettings({ terms: terms.value })

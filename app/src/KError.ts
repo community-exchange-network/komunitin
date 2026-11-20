@@ -100,7 +100,7 @@ export default class KError extends Error {
   }
 
   /**
-  * Get a KError from a fetch error.
+  * Normalize an unknown error to a KError, preserving existing KErrors.
   * @param error The error.
   */
   public static getKError(error: unknown): KError {
