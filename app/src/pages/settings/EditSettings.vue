@@ -7,7 +7,7 @@
   <q-page-container class="row justify-center">
     <q-page 
       padding 
-      class="q-py-lg q-px-md col-12 col-sm-8 col-md-6"
+      class="q-py-lg q-px-md col-12 col-sm-8"
     >
       <div class="q-pa-md bg-surface shadow-2 rounded-borders">
 
