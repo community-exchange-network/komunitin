@@ -1,8 +1,6 @@
 import type { VueWrapper } from '@vue/test-utils'
-import { QBtn, QDialog, QInput } from 'quasar'
+import { Notify, QBtn, QDialog, QInput } from 'quasar'
 import App from '@/App.vue'
-import ConfirmBtn from '@/components/ConfirmBtn.vue'
-import DeleteBtn from '@/components/DeleteBtn.vue'
 import InputUpdate from '@/components/InputUpdate.vue'
 import SaveChanges from '@/components/SaveChanges.vue'
 import CategoriesField from '@/pages/admin/settings/CategoriesField.vue'
@@ -12,17 +10,27 @@ import IconPicker from '@/pages/admin/settings/IconPicker.vue'
 import TrustlinesField from '@/pages/admin/settings/TrustlinesField.vue'
 import { seeds } from '@/server'
 import { config } from '@/utils/config'
-import { mountComponent, pauseRequests, waitFor } from '../utils'
-import { captureSettingsPatches, settingsControls, settingsPath } from '../utils/communitySettings'
+import { mountComponent, waitFor } from '../utils'
+import { confirmAction, getButton, getInput, getToggle } from '../utils/controls'
+import { capturePatches, failPatches, pauseRequests } from '../utils/requests'
 
 describe('Community settings', () => {
   let wrapper: VueWrapper
-  let controls: ReturnType<typeof settingsControls>
-  let expectPatch: ReturnType<typeof captureSettingsPatches>
+  let readPatch: ReturnType<typeof capturePatches>
+  const settingsPath = '/groups/GRP0/admin/settings'
   const social = `${config.SOCIAL_URL}/GRP0`
   const accounting = `${config.ACCOUNTING_URL}/GRP0`
   const terms = 'Community exchange agreements'
   const originalWidth = window.innerWidth
+
+  const openSection = async (section: string) => {
+    await wrapper.vm.$router.push(settingsPath)
+    const link = wrapper.getComponent(CommunitySettingsNav).get(`a[href$="/${section}"]`)
+    const title = link.get('.q-item__section--main').text()
+    await link.trigger('click')
+    await waitFor(() => wrapper.vm.$route.path, `${settingsPath}/${section}`)
+    await waitFor(() => wrapper.element.querySelector('.q-page h1, .q-page .text-title-medium')?.textContent?.trim(), title)
+  }
 
   beforeAll(async () => {
     seeds()
@@ -30,15 +38,18 @@ describe('Community settings', () => {
     wrapper = await mountComponent(App, { login: true })
     window.dispatchEvent(new Event('resize'))
     await waitFor(() => wrapper.vm.$q.screen.lt.md, true)
-    controls = settingsControls(wrapper)
   })
 
-  beforeEach(() => { expectPatch = captureSettingsPatches() })
+  beforeEach(() => { readPatch = capturePatches() })
   afterAll(() => {
     wrapper.unmount()
     window.innerWidth = originalWidth
     window.dispatchEvent(new Event('resize'))
   })
+
+  const expectPatch = async (url: string | RegExp, attributes: Record<string, unknown>) => {
+    expect(await readPatch(url)).toEqual({ id: expect.any(String), type: expect.any(String), attributes })
+  }
 
   it('opens the mobile index and keeps Back as history navigation for direct links', async () => {
     await wrapper.vm.$router.push(settingsPath)
@@ -58,58 +69,68 @@ describe('Community settings', () => {
   })
 
   it('saves signup counts and initial credit, and flushes pending terms when leaving', async () => {
-    await controls.openSection('signup')
-    await controls.input(wrapper.vm.$t('minOffers')).setValue('2')
+    await openSection('signup')
+    await getInput(wrapper, wrapper.vm.$t('minOffers')).setValue('2')
     await expectPatch(`${social}/settings`, { minOffers: 2 })
-    await controls.input(wrapper.vm.$t('initialCredit')).setValue('25')
+    await getInput(wrapper, wrapper.vm.$t('initialCredit')).setValue('25')
     await expectPatch(`${accounting}/currency/settings`, { defaultInitialCreditLimit: 250000 })
 
-    const textarea = controls.input(wrapper.vm.$t('termsOfUse'))
+    const textarea = getInput(wrapper, wrapper.vm.$t('termsOfUse'))
     textarea.element.value = terms
     await textarea.trigger('input')
     await wrapper.get('button#back').trigger('click')
     await waitFor(() => wrapper.vm.$route.path, settingsPath)
     await expectPatch(`${social}/settings`, { terms })
-    await controls.openSection('signup')
-    expect(controls.input(wrapper.vm.$t('termsOfUse')).element.value).toBe(terms)
-    expect(controls.input(wrapper.vm.$t('minOffers')).element.value).toBe('2')
+    await openSection('signup')
+    expect(getInput(wrapper, wrapper.vm.$t('termsOfUse')).element.value).toBe(terms)
+    expect(getInput(wrapper, wrapper.vm.$t('minOffers')).element.value).toBe('2')
   })
 
   it('creates, edits and removes a marketplace category with a Material Symbol', async () => {
-    await controls.openSection('marketplace')
+    await openSection('marketplace')
     const categories = wrapper.getComponent(CategoriesField)
     const row = (name: string) => categories.findAll('tbody tr').find(row => row.text().includes(name))
+    const saveCategory = async (name: string, icon: string) => {
+      const dialog = categories.findAllComponents(QDialog).find(dialog => dialog.props('modelValue'))!
+      await getInput(dialog, wrapper.vm.$t('categoryName')).setValue(name)
+      await waitFor(() => dialog.findComponent(IconPicker).exists(), true)
+      const picker = dialog.getComponent(IconPicker)
+      await picker.get('input').setValue(icon)
+      await waitFor(() => picker.find(`button#${icon}`).exists(), true)
+      await picker.get(`button#${icon}`).trigger('click')
+      await getButton(dialog, 'Save').trigger('click')
+    }
     expect(categories.findComponent(IconPicker).exists()).toBe(false)
-    await controls.button('Add Category', categories).trigger('click')
-    await controls.saveCategory(categories, 'Shared tools', 'handyman')
+    await getButton(categories, 'Add Category').trigger('click')
+    await saveCategory('Shared tools', 'handyman')
     await waitFor(() => !!row('Shared tools'), true)
 
     await row('Shared tools')!.findAllComponents(QBtn).find(button => button.props('icon') === 'edit')!.trigger('click')
-    await controls.saveCategory(categories, 'Garden tools', 'garden_cart')
+    await saveCategory('Garden tools', 'garden_cart')
     await expectPatch(/\/GRP0\/categories\/[^/]+$/, {
       name: 'Garden tools', icon: { type: 'material', value: 'garden_cart' }
     })
     await waitFor(() => !!row('Garden tools'), true)
     expect(row('Shared tools')).toBeUndefined()
-    await controls.confirm(row('Garden tools')!.getComponent(DeleteBtn))
+    await confirmAction(row('Garden tools')!, 'Delete')
     await waitFor(() => !!row('Garden tools'), false)
   })
 
   it('saves email frequency and disables the choices when community emails are off', async () => {
-    await controls.openSection('emails')
-    await controls.button(wrapper.vm.$t('weekly')).trigger('click')
+    await openSection('emails')
+    await getButton(wrapper, wrapper.vm.$t('weekly')).trigger('click')
     await expectPatch(`${social}/settings`, { defaultGroupEmailFrequency: 'weekly' })
-    await controls.toggle(wrapper.vm.$t('enableGroupEmail')).trigger('click')
+    await getToggle(wrapper, wrapper.vm.$t('enableGroupEmail')).trigger('click')
     await expectPatch(`${social}/settings`, { enableGroupEmail: false })
-    expect(controls.button(wrapper.vm.$t('weekly')).props('disable')).toBe(true)
-    await controls.openSection('emails')
-    expect(controls.toggle(wrapper.vm.$t('enableGroupEmail')).attributes('aria-checked')).toBe('false')
-    expect(controls.button(wrapper.vm.$t('weekly')).attributes('aria-pressed')).toBe('true')
+    expect(getButton(wrapper, wrapper.vm.$t('weekly')).props('disable')).toBe(true)
+    await openSection('emails')
+    expect(getToggle(wrapper, wrapper.vm.$t('enableGroupEmail')).attributes('aria-checked')).toBe('false')
+    expect(getButton(wrapper, wrapper.vm.$t('weekly')).attributes('aria-pressed')).toBe('true')
   })
 
   it('saves external-transfer switches, an explicit rate update and a trustline limit', async () => {
-    await controls.openSection('external-transfers')
-    await controls.toggle(wrapper.vm.$t('enableExternalPayments')).trigger('click')
+    await openSection('external-transfers')
+    await getToggle(wrapper, wrapper.vm.$t('enableExternalPayments')).trigger('click')
     await expectPatch(`${accounting}/currency/settings`, { enableExternalPayments: false })
     const rate = wrapper.findAllComponents(InputUpdate)
       .find(field => field.getComponent(QInput).props('label') === wrapper.vm.$t('currencyValue'))!
@@ -121,59 +142,59 @@ describe('Community settings', () => {
     const trustlines = wrapper.getComponent(TrustlinesField)
     await trustlines.findAllComponents(QBtn).find(button => button.props('icon') === 'edit')!.trigger('click')
     const dialog = trustlines.getComponent(QDialog)
-    await controls.input(wrapper.vm.$t('limit')).setValue('50')
-    await controls.button('Save', dialog).trigger('click')
+    await getInput(dialog, wrapper.vm.$t('limit')).setValue('50')
+    await getButton(dialog, 'Save').trigger('click')
     await expectPatch(/\/GRP0\/trustlines\/[^/]+$/, { limit: 500000 })
     await waitFor(() => wrapper.getComponent(SaveChanges).text().includes(wrapper.vm.$t('changesSaved')), true)
   })
 
   it('preserves a pending permission save across the index and account preferences', async () => {
-    await controls.openSection('permissions')
+    await openSection('permissions')
     expect(wrapper.text()).not.toContain(wrapper.vm.$t('privacy'))
     const resume = pauseRequests('/GRP0/currency/settings')
-    await controls.toggle(wrapper.vm.$t('allowPayments')).trigger('click')
+    await getToggle(wrapper, wrapper.vm.$t('allowPayments')).trigger('click')
     await waitFor(() => wrapper.getComponent(SaveChanges).text(), wrapper.vm.$t('savingChanges'))
     await wrapper.get('button#back').trigger('click')
     await waitFor(() => wrapper.vm.$route.path, settingsPath)
-    await controls.openSection('account-rules')
+    await openSection('account-rules')
     expect(wrapper.getComponent(SaveChanges).text()).toBe(wrapper.vm.$t('savingChanges'))
     expect(wrapper.text()).not.toContain(wrapper.vm.$t('transferMethods'))
+    await openSection('permissions')
+    expect(getToggle(wrapper, wrapper.vm.$t('allowPayments')).attributes('aria-checked')).toBe('false')
     resume()
     await expectPatch(`${accounting}/currency/settings`, { defaultAllowPayments: false })
 
-    await controls.toggle(wrapper.vm.$t('enableAcceptPaymentsAfter2w')).trigger('click')
+    await openSection('account-rules')
+    await getToggle(wrapper, wrapper.vm.$t('enableAcceptPaymentsAfter2w')).trigger('click')
     await expectPatch(`${accounting}/currency/settings`, { defaultAcceptPaymentsAfter: false })
-    await controls.toggle(wrapper.vm.$t('hideBalance')).trigger('click')
+    await getToggle(wrapper, wrapper.vm.$t('hideBalance')).trigger('click')
     await expectPatch(`${accounting}/currency/settings`, { defaultHideBalance: true })
-    await controls.openSection('permissions')
-    expect(controls.toggle(wrapper.vm.$t('allowPayments')).attributes('aria-checked')).toBe('false')
-    await controls.openSection('account-rules')
-    expect(controls.toggle(wrapper.vm.$t('hideBalance')).attributes('aria-checked')).toBe('true')
-    expect(controls.toggle(wrapper.vm.$t('enableAcceptPaymentsAfter2w')).attributes('aria-checked')).toBe('false')
+    await openSection('account-rules')
+    expect(getToggle(wrapper, wrapper.vm.$t('hideBalance')).attributes('aria-checked')).toBe('true')
+    expect(getToggle(wrapper, wrapper.vm.$t('enableAcceptPaymentsAfter2w')).attributes('aria-checked')).toBe('false')
   })
 
   it.runIf(import.meta.env.FEAT_TOPUP === 'true')('saves contribution defaults and converts deposit amounts to cents', async () => {
-    await controls.openSection('contributions')
-    expect(controls.toggle(wrapper.vm.$t('topupEnable')).attributes('aria-disabled')).toBe('true')
-    await controls.toggle(wrapper.vm.$t('topupDefaultAllowTopup')).trigger('click')
-    await controls.input(wrapper.vm.$t('topupMinAmount')).setValue('2.50')
+    await openSection('contributions')
+    expect(getToggle(wrapper, wrapper.vm.$t('topupEnable')).attributes('aria-disabled')).toBe('true')
+    await getToggle(wrapper, wrapper.vm.$t('topupDefaultAllowTopup')).trigger('click')
+    await getInput(wrapper, wrapper.vm.$t('topupMinAmount')).setValue('2.50')
     await expectPatch(`${accounting}/currency/topup-settings`, {
       enabled: false, defaultAllowTopup: true, rate: { n: 1, d: 100 }, minAmount: 250, maxAmount: 100000
     })
-    await controls.openSection('contributions')
-    expect(controls.input(wrapper.vm.$t('topupMinAmount')).element.value).toBe('2.5')
-    expect(controls.toggle(wrapper.vm.$t('topupDefaultAllowTopup')).attributes('aria-checked')).toBe('true')
+    await openSection('contributions')
+    expect(getInput(wrapper, wrapper.vm.$t('topupMinAmount')).element.value).toBe('2.5')
+    expect(getToggle(wrapper, wrapper.vm.$t('topupDefaultAllowTopup')).attributes('aria-checked')).toBe('true')
   })
 
   it('disables and enables the community through confirmation dialogs', async () => {
-    await controls.openSection('status')
+    await openSection('status')
     const status = wrapper.getComponent(GroupStatusField)
     for (const [action, message] of [
       ['disableGroup', 'groupStatusDisabledText'],
       ['enableGroup', 'groupStatusActiveText']
     ]) {
-      const control = status.findAllComponents(ConfirmBtn).find(button => button.props('label') === wrapper.vm.$t(action))!
-      await controls.confirm(control)
+      await confirmAction(status, wrapper.vm.$t(action))
       await waitFor(() => status.text().includes(wrapper.vm.$t(message)), true)
     }
   })
@@ -187,15 +208,42 @@ describe('Community settings', () => {
       await waitFor(() => wrapper.element.querySelector('h1')?.textContent, 'Signup')
       const index = wrapper.getComponent(CommunitySettingsNav)
       expect(index.get('a[href$="/signup"]').classes()).toContain('bg-active')
-      expect(controls.input(wrapper.vm.$t('minOffers')).element.value).toBe('2')
+      expect(getInput(wrapper, wrapper.vm.$t('minOffers')).element.value).toBe('2')
       await index.get('a[href$="/emails"]').trigger('click')
       await waitFor(() => wrapper.element.querySelector('h1')?.textContent, 'Emails')
       expect(index.get('a[href$="/emails"]').classes()).toContain('bg-active')
       expect(index.get('a[href$="/signup"]').classes()).not.toContain('bg-active')
-      expect(controls.toggle(wrapper.vm.$t('enableGroupEmail')).attributes('aria-checked')).toBe('false')
+      expect(getToggle(wrapper, wrapper.vm.$t('enableGroupEmail')).attributes('aria-checked')).toBe('false')
     } finally {
       window.innerWidth = width
       window.dispatchEvent(new Event('resize'))
     }
+  })
+
+  it('reports rejected saves without retrying and recovers from temporary failures', async () => {
+    await openSection('signup')
+    const input = getInput(wrapper, wrapper.vm.$t('minOffers'))
+    const statusBar = wrapper.getComponent(SaveChanges)
+    vi.useFakeTimers()
+    onTestFinished(() => { vi.useRealTimers() })
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    onTestFinished(() => errors.mockRestore())
+    vi.mocked(Notify.create).mockClear()
+    const rejected = failPatches(`${social}/settings`, { status: 400, code: 'BadRequest' })
+    await input.setValue('3')
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(statusBar.text()).toContain(wrapper.vm.$t('errorSavingChanges'))
+    expect(statusBar.find('button').exists()).toBe(false)
+    expect(rejected.attempts).toHaveLength(1)
+    expect(Notify.create).toHaveBeenCalledWith(expect.objectContaining({ color: 'negative' }))
+    rejected.restore()
+    vi.useRealTimers()
+
+    const { restore } = failPatches(`${social}/settings`)
+    await input.setValue('4')
+    await waitFor(() => statusBar.find('button').exists(), true)
+    restore()
+    await waitFor(() => statusBar.text().includes(wrapper.vm.$t('changesSaved')), true)
+    await expectPatch(`${social}/settings`, { minOffers: 4 })
   })
 })

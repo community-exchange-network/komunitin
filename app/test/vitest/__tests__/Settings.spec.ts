@@ -11,6 +11,7 @@ import {
   resetMockPreferencePatchRequests,
 } from "@/server/SocialServer"
 import { mountComponent, waitFor } from "../utils"
+import { getToggle } from "../utils/controls"
 
 describe("Member-user settings", () => {
   let wrapper: VueWrapper
@@ -61,22 +62,15 @@ describe("Member-user settings", () => {
       "Revalidated account settings should render",
     )
     const fields = settingsPage().getComponent(AccountSettingsFields)
-    const automaticPayments = fields.findAllComponents(ToggleItem).find(
-      item => item.props("label") === i18n.global.t("acceptPaymentsAutomatically"),
-    )
-    expect(automaticPayments?.props("modelValue")).toBe(false)
+    expect(getToggle(fields, i18n.global.t("acceptPaymentsAutomatically")).attributes("aria-checked")).toBe("false")
   })
 
   it("saves account permissions and preferences without replacing other settings", async () => {
     const account = () => wrapper.vm.$store.getters.myAccount
     const fields = settingsPage().getComponent(AccountSettingsFields)
-    const toggle = (label: string) => fields.findAllComponents(ToggleItem)
-      .find(item => item.props('label') === label)
-      .get('[role="switch"]')
-
-    await toggle(i18n.global.t('allowSimplePayments')).trigger('click')
+    await getToggle(fields, i18n.global.t('allowSimplePayments')).trigger('click')
     await waitFor(() => account().settings.attributes.allowSimplePayments, true)
-    await toggle(i18n.global.t('hideBalance')).trigger('click')
+    await getToggle(fields, i18n.global.t('hideBalance')).trigger('click')
     await waitFor(() => account().settings.attributes.hideBalance, true)
     expect(account().settings.attributes.allowSimplePayments).toBe(true)
     expect(account().settings.attributes.acceptPaymentsAutomatically).toBe(false)

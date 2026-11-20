@@ -4,11 +4,13 @@ import type { VueWrapper } from "@vue/test-utils";
 import type * as Quasar from "quasar";
 import server, { seeds } from "@/server";
 import { mountComponent, waitFor } from "../utils";
+import { getButton, getInput } from "../utils/controls"
+import { capturePatches } from "../utils/requests"
 import App from "../../../src/App.vue";
 import Avatar from "../../../src/components/Avatar.vue";
 import AvatarField from "../../../src/components/AvatarField.vue";
 import GroupCard from "../../../src/components/GroupCard.vue";
-import { QBtn, QDialog, QFabAction, QInput, QItem, QSelect } from "quasar";
+import { QDialog, QFabAction, QItem, QSelect } from "quasar";
 import CreateTransactionBtn from "@/components/CreateTransactionBtn.vue";
 import CountryChooser from "@/components/CountryChooser.vue";
 import LocationPicker from "@/components/LocationPicker.vue";
@@ -108,12 +110,7 @@ describe("Signup", () => {
     return token
   };
 
-  const setInput = async (label: string, value: string) => {
-    const field = wrapper.findAllComponents(QInput).find(input => input.props("label") === label)
-    expect(field).toBeDefined()
-    const control = field?.find("input").exists() ? field.get("input") : field?.get("textarea")
-    await control?.setValue(value)
-  }
+  const setInput = (label: string, value: string) => getInput(wrapper, label).setValue(value)
 
   const fillGroupForm = async (name: string, code: string) => {
     await setInput("Community Name", name)
@@ -199,9 +196,7 @@ describe("Signup", () => {
     )
     expect(wrapper.vm.$store.getters.myMember).toBeUndefined()
     expect(getMockMemberCreateCount()).toBe(memberCreateCount)
-    const retry = wrapper.findAllComponents(QBtn).find(button => button.text().includes("Retry now"))
-    expect(retry).toBeDefined()
-    await retry?.trigger("click")
+    await getButton(wrapper, "Retry now").trigger("click")
     await waitFor(() => wrapper.find("[name='name']").exists(), true, "Retry should initialize the draft")
     expect(wrapper.find("[name='password']").exists()).toBe(false);
     expect(wrapper.vm.$store.getters.myUser.attributes.language).toBe("en-us");
@@ -258,9 +253,7 @@ describe("Signup", () => {
     expect(select.get("input").element.value).toBe("Andorra");
 
     // Add contact
-    const addContactBtn = wrapper.findAll("button").find(b => b.text() === "Add contact");
-    expect(addContactBtn).toBeDefined();
-    await addContactBtn?.trigger("click");
+    await getButton(wrapper, "Add contact").trigger("click")
     await waitFor(() => wrapper.findComponent(QDialog).exists(), true, "Contact dialog should open");
     const dialog = wrapper.getComponent(QDialog);
     const type = dialog.getComponent(QSelect);
@@ -268,42 +261,27 @@ describe("Signup", () => {
     await waitFor(() => type.findAllComponents(QItem).length > 0, true, "Contact type dropdown should open");
     const typeMenu = type.findAllComponents(QItem);
     await typeMenu[0].trigger("click");
-    const input = dialog.getComponent(QInput);
-    expect(input.text()).toBe("Phone");
-    await input.get("input").setValue("123-456-7890");
-    const button = dialog.findAllComponents(QBtn).find(b => b.text() === "Add contact")
-    expect(button).toBeDefined();
-    await button?.trigger("click");
+    await getInput(dialog, "Phone").setValue("123-456-7890")
+    await getButton(dialog, "Add contact").trigger("click")
     await flushPromises();
     // Save profile
-    const fetchSpy = vi.spyOn(globalThis, "fetch")
-    try {
-      // An explicit save must include edits made immediately before clicking.
-      await wrapper.get("[name='description']").setValue("Profile updated just before saving.")
-      await wrapper.get("button[type='submit']").trigger("click");
-      await waitFor(() => wrapper.text().includes("What do you offer?"), true, "Offer creation form should show");
-      const profilePatch = fetchSpy.mock.calls.find(([url, options]) =>
-        url === `${config.SOCIAL_URL}/GRP0/members/${draftMemberId}`
-        && options?.method === "PATCH"
-      )
-      expect(profilePatch).toBeDefined()
-      const profilePatchBody = JSON.parse(profilePatch?.[1]?.body as string)
-      expect(Object.keys(profilePatchBody.data)).toEqual(["id", "type", "attributes"])
-      expect(profilePatchBody.data.id).toBe(draftMemberId)
-      expect(profilePatchBody.data.type).toBe("members")
-      expect(profilePatchBody.data.attributes.description).toBe("Profile updated just before saving.")
-      expect(profilePatchBody.data.attributes.location).toBeNull()
-      expect(Object.keys(profilePatchBody.data.attributes)).toEqual([
-        "name",
-        "description",
-        "image",
-        "address",
-        "contacts",
-        "location"
-      ])
-    } finally {
-      fetchSpy.mockRestore()
-    }
+    const readPatch = capturePatches()
+    // An explicit save must include edits made immediately before clicking.
+    await wrapper.get("[name='description']").setValue("Profile updated just before saving.")
+    await wrapper.get("button[type='submit']").trigger("click")
+    await waitFor(() => wrapper.text().includes("What do you offer?"), true, "Offer creation form should show")
+    expect(await readPatch(`${config.SOCIAL_URL}/GRP0/members/${draftMemberId}`)).toEqual({
+      id: draftMemberId,
+      type: "members",
+      attributes: {
+        name: "Empty User",
+        description: "Profile updated just before saving.",
+        image: null,
+        address: expect.objectContaining({ streetAddress: "1234 Test St." }),
+        contacts: expect.arrayContaining([expect.objectContaining({ value: "123-456-7890" })]),
+        location: null
+      }
+    })
 
     // Now go with the offer.
     await wrapper.get("[name='title']").setValue("Test Offer");
@@ -395,9 +373,7 @@ describe("Signup", () => {
     }, "/groups/new");
 
     await fillGroupForm("Test Community", "TEST")
-    const request = wrapper.findAllComponents(QBtn).find(button => button.text().includes("Request new community"));
-    expect(request).toBeDefined();
-    await request?.trigger("click");
+    await getButton(wrapper, "Request new community").trigger("click")
     await waitFor(
       () => wrapper.text().includes("Your request for the new community Test Community has been sent"),
       true,
@@ -451,11 +427,11 @@ describe("Signup", () => {
     await fillGroupForm("Image Community", "IMAG")
     setMockFileUploadLimit(100_000)
     failNextMockGroupPatch()
-    const request = wrapper.findAllComponents(QBtn).find(button => button.text().includes("Request new community"))
+    const request = getButton(wrapper, "Request new community")
 
-    await request?.trigger("click")
+    await request.trigger("click")
     await waitFor(() => getMockFileUploadAttempts().length, 1, "Image upload should run after group creation")
-    await waitFor(() => request?.props("loading"), false, "Failed image upload should finish")
+    await waitFor(() => request.props("loading"), false, "Failed image upload should finish")
     expect(wrapper.text()).not.toContain("Your request for the new community Image Community has been sent")
     const createdId = wrapper.vm.$store.getters["groups/current"].id
 
@@ -473,13 +449,13 @@ describe("Signup", () => {
       "Updated Image Community",
       "Edits made before retry should be ready"
     )
-    await request?.trigger("click")
+    await request.trigger("click")
     await waitFor(() => getMockFileUploadAttempts().length, 2, "Failed image upload should be retried")
-    await waitFor(() => request?.props("loading"), false, "Failed group image update should finish")
+    await waitFor(() => request.props("loading"), false, "Failed group image update should finish")
     expect(wrapper.text()).not.toContain("Your request for the new community Image Community has been sent")
     expect(wrapper.vm.$store.getters["groups/current"].id).toBe(createdId)
 
-    await request?.trigger("click")
+    await request.trigger("click")
     await waitFor(
       () => wrapper.text().includes("Your request for the new community Updated Image Community has been sent"),
       true,
@@ -515,9 +491,7 @@ describe("Signup", () => {
       "Lost create response should show retry"
     )
     expect(getMockMemberCreateCount()).toBe(createsBeforeRecovery + 1)
-    const retry = wrapper.findAllComponents(QBtn).find(button => button.text().includes("Retry now"))
-    expect(retry).toBeDefined()
-    await retry?.trigger("click")
+    await getButton(wrapper, "Retry now").trigger("click")
     await waitFor(() => wrapper.find("[name='name']").exists(), true, "Committed draft should load on retry")
     expect(wrapper.get<HTMLInputElement>("[name='name']").element.value).toBe("Test Administrator")
     expect(getMockMemberCreateCount()).toBe(createsBeforeRecovery + 1)
