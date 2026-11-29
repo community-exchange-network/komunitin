@@ -1,4 +1,4 @@
-import { type ExternalResource as ExternalResourceRecord } from "@prisma/client"
+import type { ExternalResource as ExternalResourceRecord } from "../generated/prisma/client"
 
 export type { ExternalResourceRecord }
 

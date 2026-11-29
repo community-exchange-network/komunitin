@@ -1,4 +1,4 @@
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "../generated/prisma/client"
 
 export type PrivilegedPrismaClient = ReturnType<typeof privilegedDb>
 export type TenantPrismaClient = ReturnType<typeof tenantDb>

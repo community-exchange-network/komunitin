@@ -1,5 +1,5 @@
 import { PaymentStatus } from "@mollie/api-client"
-import { type Topup as TopupRecord } from "@prisma/client"
+import type { Topup as TopupRecord } from "../generated/prisma/client"
 import { Account, Transfer, User } from "../model"
 import { RelatedResource } from "../model/resource"
 import { AtLeast, Rate } from "../utils/types"

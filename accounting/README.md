@@ -2,12 +2,14 @@
 
 This service uses the [Stellar](https://stellar.org) blockchain to define the currencies, accounts, and transfers of the community.
 
-## Build
+## Setup
 
 Run commands from `accounting/` unless stated otherwise.
 
 ```bash
 pnpm install
+cp .env.test .env
+pnpm prisma generate
 ```
 
 ## Run dev server standalone (with DB and local Stellar)
@@ -15,7 +17,6 @@ pnpm install
 This is the right environment to develop the service and execute tests. Start the dependency services (database and local Stellar network) and the Komunitin Accounting service at http://localhost:2025.
 
 ```bash
-cp .env.test .env
 docker compose up -d
 pnpm reset-db
 pnpm dev

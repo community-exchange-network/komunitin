@@ -120,7 +120,9 @@ jobs:
           ${{ runner.os }}-pnpm-store-
 
     - name: Install dependencies
-      run: pnpm install
+      run: |
+        pnpm install
+        pnpm prisma generate
 
     - name: Wait for Stellar
       run: |
