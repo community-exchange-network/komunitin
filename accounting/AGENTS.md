@@ -9,6 +9,7 @@
 ```bash
 pnpm install
 cp .env.test .env
+pnpm prisma generate
 docker compose up -d
 pnpm reset-db
 pnpm dev

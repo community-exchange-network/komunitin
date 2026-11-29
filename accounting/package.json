@@ -23,7 +23,8 @@
 	"dependencies": {
 		"@fast-csv/format": "^5.0.5",
 		"@mollie/api-client": "^4.3.3",
-		"@prisma/client": "^6.15.0",
+		"@prisma/adapter-pg": "7.8.0",
+		"@prisma/client": "7.8.0",
 		"@stellar/stellar-sdk": "^11.3.0",
 		"big.js": "^6.2.2",
 		"cors": "^2.8.5",
@@ -58,7 +59,7 @@
 		"express-oas-generator": "^1.0.46",
 		"msw": "^2.12.4",
 		"pino-pretty": "^11.0.0",
-		"prisma": "^6.15.0",
+		"prisma": "7.8.0",
 		"supertest": "^7.0.0",
 		"tsx": "^4.7.3",
 		"typed-emitter": "^2.1.0",

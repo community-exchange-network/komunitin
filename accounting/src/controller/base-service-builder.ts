@@ -1,5 +1,5 @@
 import { logger } from "../utils/logger"
-import { createPrisma } from "../utils/prisma"
+import { createPrisma, waitForPrisma } from "../utils/prisma"
 import { globalTenantDb } from "./multitenant"
 import { Store } from "./store"
 import { badConfig } from "../utils/error"
@@ -79,8 +79,8 @@ const getMasterKey = async () => {
 }
 
 export async function createBaseService(): Promise<BaseService> {
-  // Create DB client.
-  const db = await createPrisma()
+  const db = createPrisma()
+  await waitForPrisma(db)
 
   // Create global key-value store.
   const globalDb = globalTenantDb(db)

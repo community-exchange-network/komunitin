@@ -1,16 +1,19 @@
-import { PrismaClient } from '@prisma/client'
+import { PrismaPg } from '@prisma/adapter-pg'
 import { setTimeout } from 'node:timers/promises'
 import { privilegedDb } from '../controller/multitenant'
+import { PrismaClient } from '../generated/prisma/client'
+import { badConfig } from './error'
 import { logger } from './logger'
 
-/** Create a database client once its schema is available. */
-export async function createPrisma() {
-  const prisma = new PrismaClient()
-  await waitForPrisma(prisma)
-  return prisma
+export function createPrisma() {
+  const connectionString = process.env.DATABASE_URL
+  if (!connectionString) throw badConfig('DATABASE_URL is required')
+  const adapter = new PrismaPg({ connectionString })
+  return new PrismaClient({ adapter })
 }
 
-async function waitForPrisma(prisma: PrismaClient) {
+/** Wait for the accounting schema before starting the service. */
+export async function waitForPrisma(prisma: PrismaClient) {
   const db = privilegedDb(prisma)
   while (true) {
     try {

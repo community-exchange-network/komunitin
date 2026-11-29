@@ -3,7 +3,7 @@ import { CurrencyControllerImpl } from "./currency-controller"
 import { AbstractCurrencyController } from "./abstract-currency-controller"
 import type { KeyObject } from "node:crypto";
 import { decrypt, encrypt, exportKey, importKey } from "../utils/crypto";
-import type { Prisma } from "@prisma/client"
+import type { Prisma } from "../generated/prisma/client"
 import type { TenantPrismaClient } from "./multitenant"
 
 async function storeEncryptedSecret(secret: string, db: TenantPrismaClient | Prisma.TransactionClient, encryptionKey: () => Promise<KeyObject>, id?: string) {

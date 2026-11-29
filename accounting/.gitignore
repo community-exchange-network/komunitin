@@ -1,4 +1,5 @@
 bundle
 dist
 node_modules
+src/generated
 .env

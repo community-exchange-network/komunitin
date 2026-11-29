@@ -1,4 +1,4 @@
-import { type ExternalTransfer as ExternalTransferRecord, type Prisma, type Transfer as TransferRecord } from "@prisma/client"
+import type { ExternalTransfer as ExternalTransferRecord, Prisma, Transfer as TransferRecord } from "../generated/prisma/client"
 import { type Currency, type User } from "."
 import { internalError } from "../utils/error"
 import { AtLeast } from "../utils/types"
@@ -37,14 +37,12 @@ export type TransferAuthorization = {
   hash?: string
 }
 
-export type anyJson = string | number | boolean | null | undefined | { [key: string]: anyJson } | anyJson[]
-export type TransferMeta = {
+export type TransferMeta = Prisma.JsonObject & {
   description: string
   creditCommons?: {
     payeeAddress?: string
     payerAddress?: string
-  },
-  [key: string]: anyJson
+  }
 }
 
 /**

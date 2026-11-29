@@ -1,7 +1,7 @@
 import { Context } from "../utils/context";
 import { AccountStatsOptions, StatsOptions } from "../server/request";
 import { AccountsStats, Stats, StatsInterval } from "../model/stats";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client"
 import { PrivilegedPrismaClient, TenantPrismaClient } from "./multitenant";
 import { StatsPublicService } from "./api";
 import { badRequest } from "../utils/error"
