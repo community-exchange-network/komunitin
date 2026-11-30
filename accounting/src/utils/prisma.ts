@@ -1,14 +1,11 @@
-import 'dotenv/config'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { setTimeout } from 'node:timers/promises'
 import { privilegedDb } from '../controller/multitenant'
+import { databaseUrl } from '../database-config'
 import { PrismaClient } from '../generated/prisma/client'
-import { badConfig } from './error'
 import { logger } from './logger'
 
-const connectionString = process.env.DATABASE_URL
-if (!connectionString) throw badConfig('DATABASE_URL is required')
-const adapter = new PrismaPg({ connectionString })
+const adapter = new PrismaPg({ connectionString: databaseUrl })
 const prisma = new PrismaClient({ adapter })
 
 /** Wait for the accounting schema before starting the service. */

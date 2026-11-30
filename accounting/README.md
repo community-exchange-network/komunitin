@@ -8,15 +8,17 @@ Run commands from `accounting/` unless stated otherwise.
 
 ```bash
 pnpm install
-cp .env.test .env
 pnpm prisma generate
 ```
+
+Accounting uses the local PostgreSQL database on port 5432 by default. Set `DATABASE_URL` to use a different database.
 
 ## Run dev server standalone (with DB and local Stellar)
 
 This is the right environment to develop the service and execute tests. Start the dependency services (database and local Stellar network) and the Komunitin Accounting service at http://localhost:2025.
 
 ```bash
+cp .env.test .env
 docker compose up -d
 pnpm reset-db
 pnpm dev
@@ -41,7 +43,7 @@ Note for developers on WSL2: `host.docker.internal` must resolve to the WSL2 hos
 
 ## Test
 
-Execute all the tests using the standalone setup above. Server tests reset the database, so keep `.env` and `.env.test` pointed at the test database.
+Start the standalone dependencies with `docker compose up -d`. Server tests reset the database using `.env.test`. If you export `DATABASE_URL`, point it at a test database.
 
 ```bash
 pnpm test
