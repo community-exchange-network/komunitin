@@ -138,7 +138,7 @@ Run one test file:
 pnpm test-one test/auth.test.ts
 ```
 
-The tests use Node's native test runner with `--test-concurrency=1` and load `.env`. They reset auth tables between scenarios, so use a dedicated test database.
+The tests use Node's native test runner with `--test-concurrency=1` and load `.env.test`. They reset auth tables between scenarios, so use a dedicated test database.
 
 ## JWKS Persistence And Rotation
 
