@@ -1,6 +1,6 @@
-import "dotenv/config"
 import { parseArgs } from "node:util"
 import { privilegedDb, tenantDb } from "../src/controller/multitenant"
+import prisma from "../src/utils/prisma"
 
 const usage = `Usage: pnpm exec tsx scripts/repair-ices-account-links.ts --source <legacy accounting base URL> [--apply]
 
@@ -31,7 +31,6 @@ async function main() {
     const destination = baseUrl(process.env.API_BASE_URL)
     if (source === destination) throw new Error("Source and destination must differ")
 
-    const { default: prisma } = await import("../src/utils/prisma")
     try {
       const where = { type: "accounts", href: { startsWith: `${source}/` } }
       // Discover affected tenants through the existing administrative RLS helper.

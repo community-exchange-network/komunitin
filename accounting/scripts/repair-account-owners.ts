@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { validate as isUuid } from 'uuid'
 import { tenantDb } from '../src/controller/multitenant'
+import prisma from '../src/utils/prisma'
 
 interface OwnerRepair {
   code: string
@@ -25,7 +26,6 @@ async function main() {
     || new Set(repairs.map(repair => repair.accountId)).size !== repairs.length) {
     throw new Error('Expected unique account repairs with code, accountId, previousUserIds and nonempty userIds')
   }
-  const { default: prisma } = await import('../src/utils/prisma')
   try {
     for (const repair of repairs) {
       const db = tenantDb(prisma, repair.code.slice(0, 4))
