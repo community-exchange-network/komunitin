@@ -11,7 +11,7 @@ pnpm install
 pnpm prisma generate
 ```
 
-Accounting uses the local PostgreSQL database on port 5432 by default. Set `DATABASE_URL` to use a different database.
+The accounting service defaults to the local PostgreSQL database on port 5432. Set `DATABASE_URL` to override it. Prisma CLI commands that connect to the database read the URL from the environment or `.env`.
 
 ## Run dev server standalone (with DB and local Stellar)
 
