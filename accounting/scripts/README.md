@@ -18,6 +18,8 @@ Replace the source with the exact legacy accounting base URL stored in the links
 Use the same Compose files, project name and environment file as your running
 deployment (for example, `docker compose -f compose.yml -f compose.public.yml exec ...`).
 The script uses the container's `DATABASE_URL` and `API_BASE_URL`.
+When running a repair script on the host, use the accounting service's `.env` file
+or set `ACCOUNTING_CLIENT_SECRET` in the environment.
 
 Check the destination URL, per-tenant counts and sample links, then apply:
 

@@ -79,10 +79,6 @@ const getMasterKey = async () => {
 }
 
 export async function createBaseService(): Promise<BaseService> {
-  if (!config.ACCOUNTING_CLIENT_SECRET) {
-    throw badConfig("ACCOUNTING_CLIENT_SECRET is required")
-  }
-
   await waitForPrisma()
 
   // Create global key-value store.

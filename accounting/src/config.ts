@@ -48,6 +48,9 @@ const loadConfig = () => {
   if (!config.DATABASE_URL) {
     throw badConfig("DATABASE_URL must not be empty")
   }
+  if (!config.ACCOUNTING_CLIENT_SECRET) {
+    throw badConfig("ACCOUNTING_CLIENT_SECRET is required")
+  }
   // Allow plain http connections to Stellar Horizon server in local network.
   if (config.STELLAR_NETWORK === "local") {
     Config.setAllowHttp(config.STELLAR_HORIZON_URL.startsWith("http://"))
