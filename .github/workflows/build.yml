@@ -92,9 +92,9 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
-    - name: Test accounting
+    - name: Set environment and start dependent services
       shell: bash
-      run: docker compose up -d
+      run: cp .env.test .env && docker compose up -d
 
     - name: Install Node.js
       uses: actions/setup-node@v4
@@ -119,10 +119,14 @@ jobs:
         restore-keys: |
           ${{ runner.os }}-pnpm-store-
 
-    - name: Install dependencies
+    - name: Install dependencies and typecheck
       run: |
         pnpm install
         pnpm prisma generate
+        pnpm typecheck
+
+    - name: Install database
+      run: pnpm prisma migrate deploy
 
     - name: Wait for Stellar
       run: |
@@ -134,9 +138,7 @@ jobs:
         '
 
     - name: Run tests
-      run: |
-        pnpm typecheck
-        pnpm test
+      run: pnpm test
 
     - name: Build docker images
       run: |

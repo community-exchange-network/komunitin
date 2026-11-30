@@ -20,11 +20,11 @@ This is the right environment to develop the service and execute tests. Start th
 ```bash
 cp .env.test .env
 docker compose up -d
-pnpm reset-db
+pnpm prisma migrate deploy
 pnpm dev
 ```
 
-Stellar Horizon and Friendbot can take a few seconds to start. `pnpm reset-db` deletes the configured database contents.
+Stellar Horizon and Friendbot can take a few seconds to start.
 
 ## Run dev server with local services (with testnet Stellar)
 
@@ -43,9 +43,12 @@ Note for developers on WSL2: `host.docker.internal` must resolve to the WSL2 hos
 
 ## Test
 
-Start the standalone dependencies with `docker compose up -d`. Server tests reset the database using `.env.test`. If you export `DATABASE_URL`, point it at a test database.
+Use a dedicated test database. The server suites clear existing test data between suites.
 
 ```bash
+cp .env.test .env
+docker compose up -d
+pnpm prisma migrate deploy
 pnpm test
 ```
 
