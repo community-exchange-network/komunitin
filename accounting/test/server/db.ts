@@ -1,10 +1,6 @@
-import { after } from "node:test"
-import { createPrisma } from "../../src/utils/prisma"
 import { privilegedDb, tenantDb } from "../../src/controller/multitenant";
 import { logger } from "../../src/utils/logger";
-
-const prisma = createPrisma()
-after(() => prisma.$disconnect())
+import prisma from "../../src/utils/prisma"
 
 export const pseudoRandomGenerator = (seed: number = 12032025) => {
   // Knuth's multiplicative hash function
