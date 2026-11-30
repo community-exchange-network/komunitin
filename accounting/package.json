@@ -11,7 +11,7 @@
 		"dev": "tsx --inspect=0.0.0.0:9225 --watch src/index.ts | pino-pretty",
 		"reset-db": "prisma migrate reset --force",
 		"test-ledger": "node --env-file=.env.test --import tsx --test test/ledger/*.ts",
-		"test-server": "pnpm reset-db && pnpm test-api && pnpm test-credcom && pnpm test-topup",
+		"test-server": "DOTENV_CONFIG_PATH=.env.test pnpm reset-db && pnpm test-api && pnpm test-credcom && pnpm test-topup",
 		"test-api": "node --env-file=.env.test --import tsx --test --test-concurrency=1 test/server/*.test.ts",
 		"test-credcom": "node --env-file=.env.test --import tsx --test --test-concurrency=1 test/creditcommons/*.test.ts",
 		"test-topup": "node --env-file=.env.test --import tsx --test --test-concurrency=1 test/topup/*.test.ts",

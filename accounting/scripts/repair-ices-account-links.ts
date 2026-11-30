@@ -25,7 +25,7 @@ async function main() {
     console.log(usage)
   } else {
     if (!values.source || !process.env.API_BASE_URL) {
-      throw new Error(`${usage}\nRequires DATABASE_URL and API_BASE_URL in the environment.`)
+      throw new Error(`${usage}\nRequires API_BASE_URL in the environment.`)
     }
     const source = baseUrl(values.source)
     const destination = baseUrl(process.env.API_BASE_URL)

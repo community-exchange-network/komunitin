@@ -16,7 +16,7 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 
 # Build prisma sources
-RUN DATABASE_URL=postgresql://localhost/accounting pnpm prisma generate
+RUN pnpm prisma generate
 
 # Build App
 RUN pnpm run build
