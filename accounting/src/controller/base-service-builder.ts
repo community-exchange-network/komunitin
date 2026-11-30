@@ -1,5 +1,5 @@
 import { logger } from "../utils/logger"
-import { createPrisma, waitForPrisma } from "../utils/prisma"
+import prisma, { waitForPrisma } from "../utils/prisma"
 import { globalTenantDb } from "./multitenant"
 import { Store } from "./store"
 import { badConfig } from "../utils/error"
@@ -79,11 +79,10 @@ const getMasterKey = async () => {
 }
 
 export async function createBaseService(): Promise<BaseService> {
-  const db = createPrisma()
-  await waitForPrisma(db)
+  await waitForPrisma()
 
   // Create global key-value store.
-  const globalDb = globalTenantDb(db)
+  const globalDb = globalTenantDb(prisma)
   const store = new Store(globalDb)
   
   // Master symmetric key for encrypting secrets.
@@ -104,5 +103,5 @@ export async function createBaseService(): Promise<BaseService> {
     channelAccountSecretKeys
   }, sponsor)
 
-  return new BaseControllerImpl(ledger, db, masterKey, sponsorKey)
+  return new BaseControllerImpl(ledger, prisma, masterKey, sponsorKey)
 }
