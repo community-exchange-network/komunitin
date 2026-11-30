@@ -1,6 +1,6 @@
 import type { CurrencyControllerImpl } from '../controller/currency-controller'
 import pg from 'pg'
-import { databaseUrl } from '../database-config'
+import { config } from '../config'
 import { badRequest, KError } from '../utils/error'
 import { logger } from '../utils/logger'
 import { bundleFingerprint, parseAccountingBundle, resolveBundle, type AccountingBundle, type ResolvedBundle } from './bundle'
@@ -76,7 +76,7 @@ export class CsvMigrationController {
   /** Execute under a session lock with no job-duration limit; progress belongs to the caller. */
   async execute(input: unknown, accepted: (id: string) => void, progress: (entry: MigrationLogEntry) => void) {
     const bundle = parseAccountingBundle(input)
-    const lock = new pg.Client({ connectionString: databaseUrl, keepAlive: true, connectionTimeoutMillis: 10_000 })
+    const lock = new pg.Client({ connectionString: config.DATABASE_URL, keepAlive: true, connectionTimeoutMillis: 10_000 })
     let lockLost = false
     lock.on('error', () => { lockLost = true })
     const assertActive = () => {

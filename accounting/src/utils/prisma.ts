@@ -1,11 +1,11 @@
 import { PrismaPg } from '@prisma/adapter-pg'
 import { setTimeout } from 'node:timers/promises'
+import { config } from '../config'
 import { privilegedDb } from '../controller/multitenant'
-import { databaseUrl } from '../database-config'
 import { PrismaClient } from '../generated/prisma/client'
 import { logger } from './logger'
 
-const adapter = new PrismaPg({ connectionString: databaseUrl })
+const adapter = new PrismaPg({ connectionString: config.DATABASE_URL })
 const prisma = new PrismaClient({ adapter })
 
 /** Wait for the accounting schema before starting the service. */
