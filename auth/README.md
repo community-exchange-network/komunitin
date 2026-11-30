@@ -124,6 +124,7 @@ For the full stack, use the root compose flow documented in the repository `AGEN
 From `auth/`:
 
 ```bash
+cp .env.test .env
 docker compose up -d
 pnpm prisma migrate deploy
 pnpm typecheck
@@ -137,7 +138,7 @@ Run one test file:
 pnpm test-one test/auth.test.ts
 ```
 
-The tests use Node's native test runner with `--test-concurrency=1` and `.env.test`. They reset auth tables between scenarios. Never point `.env.test` at production or shared staging data.
+The tests use Node's native test runner with `--test-concurrency=1` and load `.env`. They reset auth tables between scenarios, so use a dedicated test database.
 
 ## JWKS Persistence And Rotation
 
