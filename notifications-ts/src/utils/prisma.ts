@@ -5,23 +5,7 @@ import logger from './logger'
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL })
 
-const prisma = new PrismaClient({
-  adapter,
-  log: [
-    {
-      emit: 'stdout',
-      level: 'error',
-    },
-    {
-      emit: 'stdout',
-      level: 'info',
-    },
-    {
-      emit: 'stdout',
-      level: 'warn',
-    },
-  ],
-});
+const prisma = new PrismaClient({ adapter })
 
 /** Wait for the application's schema before starting HTTP and background workers. */
 export async function waitForPrisma() {
