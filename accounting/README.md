@@ -43,7 +43,7 @@ Note for developers on WSL2: `host.docker.internal` must resolve to the WSL2 hos
 
 ## Test
 
-Use a dedicated test database. The server suites clear existing test data between suites.
+Use a dedicated test database. Prisma applies migrations using `.env`. The test runner loads `.env.test`, and the server suites clear existing test data between suites.
 
 ```bash
 cp .env.test .env

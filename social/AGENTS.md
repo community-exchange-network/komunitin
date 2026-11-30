@@ -24,7 +24,7 @@ pnpm start
 
 - The local compose file starts PostgreSQL on host port 5434 with PostGIS, pgvector, pg_trgm, btree_gin, and unaccent enabled. Run migrations after the database is available.
 - The service listens on port 2028 by default.
-- Tests use Node's built-in test runner with `--experimental-test-module-mocks`, `.env`, `tsx`, and `--test-concurrency=1` because they use a real database.
+- Tests use Node's built-in test runner with `--experimental-test-module-mocks`, `.env.test`, `tsx`, and `--test-concurrency=1` because they use a real database.
 - Tests require the database schema to be migrated; test data is reset through helpers in `test/mocks/seed.ts`.
 - Tests mock JWKS, accounting, notifications, and S3-compatible uploads through MSW handlers in `test/mocks/handlers.ts`.
 - Docker builds use Node.js 24, run `pnpm prisma generate`, and build with unbuild.
