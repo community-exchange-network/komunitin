@@ -41,9 +41,6 @@ importers:
       oidc-provider:
         specifier: ^8.5.1
         version: 8.8.1
-      pg:
-        specifier: ^8.20.0
-        version: 8.21.0
       pino:
         specifier: ^10.3.1
         version: 10.3.1
