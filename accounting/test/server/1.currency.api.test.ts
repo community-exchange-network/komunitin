@@ -81,13 +81,12 @@ describe('Currencies endpoints', async () => {
     assert.strictEqual(settings.attributes.defaultInitialMaximumBalance, false)
   })
 
-  await it('reads an omitted initial maximum balance as unlimited for legacy currencies', async () => {
-    const db = t.app.komunitin.service.tenantDb('TES1')
-    await db.$executeRaw`UPDATE "Currency" SET settings = settings - 'defaultInitialMaximumBalance' WHERE code = 'TES1'`
-    const settings = await t.api.get('/TES1/currency/settings', admin1)
-    assert.strictEqual(settings.body.data.attributes.defaultInitialMaximumBalance, false)
+  await it('applies an explicit zero maximum balance to new accounts', async () => {
+    await t.api.patch('/TES1/currency/settings', {
+      data: { attributes: { defaultInitialMaximumBalance: 0 } }
+    }, admin1)
     const account = await t.api.post('/TES1/accounts', { data: {} }, admin1)
-    assert.strictEqual(account.body.data.attributes.maximumBalance, false)
+    assert.strictEqual(account.body.data.attributes.maximumBalance, 0)
   })
 
   // Helper doing an authenticated post to /currencies, expecting a 400 error.

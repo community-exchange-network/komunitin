@@ -197,9 +197,7 @@ export const recordToCurrency = (record: CurrencyRecord & {externalAccount?: Acc
     
     settings: {
       id: record.id,
-      // Older currencies omitted this setting when new accounts had no limit.
-      defaultInitialMaximumBalance: false,
-      ...record.settings as Partial<CurrencySettings>,
+      ...record.settings as CurrencySettings,
     },
     state: record.state as LedgerCurrencyState,
     

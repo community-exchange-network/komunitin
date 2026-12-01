@@ -176,7 +176,8 @@ export class AccountControllerImpl extends AbstractCurrencyController implements
     await this.db().transaction(async (tx) => {
       // get the critical data for the update with a "FOR UPDATE" lock.
       const [record] = await tx.$queryRaw`SELECT * FROM "Account" WHERE id = ${data.id} FOR UPDATE` as AccountRecord[]
-      const { creditLimit, maximumBalance, balance, status } = recordToAccount(record, this.currency())
+      const lockedAccount = recordToAccount(record, this.currency())
+      const { creditLimit, maximumBalance, balance, status } = lockedAccount
 
       if (data.status && data.status !== status) {
         if (status === AccountStatus.Active && isDisabledOrSuspended(data.status)) {
@@ -212,6 +213,7 @@ export class AccountControllerImpl extends AbstractCurrencyController implements
       const newCreditLimit = data.creditLimit ?? creditLimit
       const maximumBalanceChanged = newMaxBalance !== maximumBalance
       const creditLimitChanged = newCreditLimit !== creditLimit
+
       if (maximumBalanceChanged || creditLimitChanged) {
         if (isDisabledOrSuspended(status)) {
           throw badRequest("Cannot update limits of disabled or suspended accounts. Enable the account first.")
