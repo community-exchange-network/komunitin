@@ -32,9 +32,11 @@
             dense
             round
             icon="edit"
+            :disable="disable"
             @click="editTag(tag)"
           />
-          <delete-btn 
+          <delete-btn
+            :disable="disable"
             @confirm="deleteTag(tag)"
           >
             {{ $t('deleteNFCTagConfirmation', {name: tag.name}) }}
@@ -48,6 +50,7 @@
       flat
       color="primary"
       :label="$t('addTag')"
+      :disable="disable"
       @click="addTag()"
     />
   </div>
@@ -87,7 +90,7 @@
           unelevated
           color="primary"
           :label="$t('save')"
-          :disable="saveDisabled"
+          :disable="disable || saveDisabled"
           @click="saveTag()"
         />
       </q-card-section>
@@ -102,15 +105,13 @@ import { useI18n } from "vue-i18n"
 import type { AccountTag } from "@/store/model"
 
 const props = defineProps<{
-  modelValue?: AccountTag[]
+  modelValue: AccountTag[]
+  disable?: boolean
 }>()
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', value: AccountTag[]|undefined): void
+  (e: 'update:modelValue', value: AccountTag[]): void
 }>()
-
-// Not using computed model property since we have more fine-grained control
-// being the model an array.
 
 const showDialog = ref(false)
 
@@ -119,11 +120,11 @@ const action = ref<"add" | "edit">("add")
 const actionLabel = computed(() => action.value === "add" ? t('addTag') : t('editTag'))
 const editingTagIndex = ref<number>(-1)
 
-const tagName = ref<string>()
-const tagValue = ref<string>()
+const tagName = ref("")
+const tagValue = ref("")
 
 const deleteTag = (tag: AccountTag) => {
-  emit('update:modelValue', props.modelValue?.filter(t => t !== tag))
+  emit('update:modelValue', props.modelValue.filter(t => t !== tag))
 }
 
 const addTag = () => {
@@ -136,23 +137,21 @@ const addTag = () => {
 
 const editTag = (tag: AccountTag) => {
   action.value = "edit"
-  editingTagIndex.value = (props.modelValue).indexOf(tag)
+  editingTagIndex.value = props.modelValue.indexOf(tag)
   tagName.value = tag.name
   tagValue.value = ""
   showDialog.value = true
 }
 
 const saveTag = () => {
-  if (!(tagName.value && tagValue.value)) {
-    return
-  }
-  const tags = [...(props.modelValue ?? [])]
+  const tags = [...props.modelValue]
   if (action.value === "edit") {
-    tags[editingTagIndex.value].name = tagName.value
-    if (tagValue.value) {
-      tags[editingTagIndex.value].value = tagValue.value
+    tags[editingTagIndex.value] = {
+      ...tags[editingTagIndex.value],
+      name: tagName.value,
+      ...(tagValue.value && { value: tagValue.value }),
     }
-  } else if (action.value === "add") {
+  } else {
     tags.push({
       name: tagName.value,
       value: tagValue.value,

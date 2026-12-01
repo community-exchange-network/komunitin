@@ -186,6 +186,6 @@ export const recordToAccount = (record: AccountRecordComplete, currency: Currenc
   }
 }
 
-export const userHasAccount = (user: User, account: Account): boolean | undefined => {
-  return account.users?.some(u => u.id === user.id)
+export const userHasAccount = (user: User, account: Account | AccountRecordComplete): boolean | undefined => {
+  return account.users?.some(owner => ("user" in owner ? owner.user : owner).id === user.id)
 }

@@ -1,7 +1,10 @@
 import type { VueWrapper } from "@vue/test-utils"
-import { QSelect } from "quasar"
+import { QBtn, QDialog, QInput, QItem, QSelect } from "quasar"
 import App from "@/App.vue"
 import ToggleItem from "@/components/ToggleItem.vue"
+import NfcTagsList from "@/components/NfcTagsList.vue"
+import NfcTagInput from "@/components/NfcTagInput.vue"
+import NfcTagScanner from "@/components/NfcTagScanner.vue"
 import { i18n } from "@/boot/i18n"
 import EditSettings from "@/pages/settings/EditSettings.vue"
 import AccountSettingsFields from "@/pages/settings/AccountSettingsFields.vue"
@@ -10,7 +13,7 @@ import {
   getMockPreferencePatchRequests,
   resetMockPreferencePatchRequests,
 } from "@/server/SocialServer"
-import { mountComponent, waitFor } from "../utils"
+import { mountComponent, pauseRequests, waitFor } from "../utils"
 
 describe("Member-user settings", () => {
   let wrapper: VueWrapper
@@ -65,6 +68,35 @@ describe("Member-user settings", () => {
       item => item.props("label") === i18n.global.t("acceptPaymentsAutomatically"),
     )
     expect(automaticPayments?.props("modelValue")).toBe(false)
+  })
+
+  it("scans a new NFC tag and renames it without a second scan", async () => {
+    await waitFor(() => settingsPage().findComponent(NfcTagsList).exists())
+    const list = settingsPage().getComponent(NfcTagsList)
+    const editor = () => list.findAllComponents(QDialog).find(dialog => dialog.props("modelValue"))
+    const save = () => editor().findAllComponents(QBtn)
+      .find(button => button.props("label") === i18n.global.t("save")).trigger("click")
+
+    const addTag = list.findAllComponents(QBtn).find(button => button.props("label") === i18n.global.t("addTag"))
+    await addTag.trigger("click")
+    await editor().getComponent(QInput).get("input").setValue("Wallet")
+    await editor().getComponent(NfcTagInput).get("input").trigger("click")
+    editor().getComponent(NfcTagScanner).vm.$emit("detected", "24:68:ac:ef")
+    await waitFor(() => editor().getComponent(NfcTagInput).props("modelValue"), "24:68:ac:ef")
+    const resumeSave = pauseRequests("/settings")
+    await save()
+    expect(addTag.props("disable")).toBe(true)
+    resumeSave()
+    await waitFor(() => list.text().includes("Wallet"))
+
+    const wallet = list.findAllComponents(QItem).find(item => item.text().includes("Wallet"))
+    await wallet.findAllComponents(QBtn).find(button => button.props("icon") === "edit").trigger("click")
+    await editor().getComponent(QInput).get("input").setValue("Keyring")
+    await save()
+    await waitFor(() => list.text().includes("Keyring"))
+    await wrapper.vm.$router.push("/home")
+    await wrapper.vm.$router.push("/settings")
+    await waitFor(() => settingsPage().text().includes("Keyring"))
   })
 
   it("loads identity language and patches self preferences through their owners", async () => {

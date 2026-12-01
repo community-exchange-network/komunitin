@@ -1,4 +1,4 @@
-import { AccountKind, type Prisma } from "@prisma/client";
+import { AccountKind, type AccountTag, Prisma } from "@prisma/client";
 
 import { type Account, type AccountRecord, type AccountSettings, AccountStatus, type AccountWithStats, type FullAccount, type InputAccount, recordToAccount, type Tag, type UpdateAccount, type User, userHasAccount } from "../model";
 import { CollectionOptions, CsvCollectionOptions, StatsField } from "../server/request";
@@ -9,6 +9,7 @@ import { WithRequired } from "../utils/types";
 import { AbstractCurrencyController } from "./abstract-currency-controller";
 import { AccountsService } from "./api";
 import { CurrencyControllerImpl } from "./currency-controller";
+import type { TenantPrismaClient } from "./multitenant";
 import { whereFilter } from "./query";
 
 
@@ -316,7 +317,16 @@ export class AccountControllerImpl extends AbstractCurrencyController implements
    * it will throw a forbidden error
    */
   async getFullAccount(id: string, checkActive: boolean = true): Promise<WithRequired<FullAccount, "users">> {
-    const record = await this.db().account.findUnique({
+    const record = await this.getAccountRecord(id)
+    if (checkActive && record.status !== AccountStatus.Active) {
+      throw forbidden(`Account id ${id} is not active`)
+    }
+
+    return recordToAccount(record, this.currency()) as WithRequired<FullAccount, "users">
+  }
+
+  private async getAccountRecord(id: string, db: TenantPrismaClient | Prisma.TransactionClient = this.db()) {
+    const record = await db.account.findUnique({
       where: { 
         id,
         status: { not: AccountStatus.Deleted }
@@ -331,11 +341,7 @@ export class AccountControllerImpl extends AbstractCurrencyController implements
       throw notFound(`Account id ${id} not found in currency ${this.currency().code}`)
     }
 
-    if (checkActive && record.status !== AccountStatus.Active) {
-      throw forbidden(`Account id ${id} is not active`)
-    }
-
-    return recordToAccount(record, this.currency()) as WithRequired<FullAccount, "users">;
+    return record
   }
 
   /**
@@ -356,8 +362,8 @@ export class AccountControllerImpl extends AbstractCurrencyController implements
 
   async getAccountByTag(ctx: Context, tag: string, hashed = false): Promise<FullAccount|undefined> {
     const hash = hashed ? tag : await this.accountTagHash(tag)
-    const record = await this.db().accountTag.findFirst({
-      where: { hash },
+    const record = await this.db().accountTag.findUnique({
+      where: { tenantId_hash: { tenantId: this.db().tenantId, hash } },
       include: {
         account: { include: { users: { include: { user: true } } } }
       }
@@ -490,10 +496,12 @@ export class AccountControllerImpl extends AbstractCurrencyController implements
       })
     }
 
-    // Soft delete account in DB
     await this.db().account.update({
-      data: { status: "deleted" },
-      where: { id }
+      where: { id },
+      data: {
+        status: AccountStatus.Deleted,
+        tags: { deleteMany: {} }
+      }
     })
   }
   
@@ -532,122 +540,92 @@ export class AccountControllerImpl extends AbstractCurrencyController implements
     }
   }
 
-  public async updateAccountSettings(ctx: Context, settings: AccountSettings ): Promise<AccountSettings> {
+  public async updateAccountSettings(ctx: Context, settings: AccountSettings): Promise<AccountSettings> {
     const user = await this.users().checkUser(ctx)
-    const account = await this.getFullAccount(settings.id as string, false)
-    if (!this.users().isAdmin(user) && !userHasAccount(user, account)) {
-      throw forbidden("User is not allowed to update this account settings")
-    }
-
-    // Check that the user is only updating allowed settings.
-
-    // We can make this list configurable in the future.
-    const userSettings = [
-      "acceptPaymentsAutomatically",
-      "acceptPaymentsWhitelist", 
-      "acceptExternalPaymentsAutomatically",
-      "tags"
-    ]
-
-    const deleteUndefined = (obj: any) => {
-      for (const key in obj) {
-        if (obj[key] === undefined) {
-          delete obj[key]
-        }
+    const id = settings.id!
+    return this.db().transaction(async tx => {
+      // Serialize patches before reading the settings JSON and the account's tag list.
+      await tx.$queryRaw`SELECT id FROM "Account" WHERE id = ${id} FOR UPDATE`
+      const record = await this.getAccountRecord(id, tx)
+      const isAdmin = this.users().isAdmin(user)
+      if (!isAdmin && !userHasAccount(user, record)) {
+        throw forbidden("User is not allowed to update this account settings")
       }
-    }
 
-    const {tags, id, ...updateSettings} = settings
-    deleteUndefined(updateSettings)
-
-    // User can update tags.
-    if (tags) {
-      await this.updateAccountTags(account, tags)
-    }
-    if (updateSettings && Object.keys(updateSettings).length) {
-      // Since settings is a single Json value in table, we need to provide the full object.
-      // And we need to remove the tags entry too, since they are saved in separate DB table.
-      const {tags, ...oldSettings} = account.settings
-      // Check permission to update each setting.
-      if (!this.users().isAdmin(user)) {
-        for (const key in updateSettings) {
-          if (!userSettings.includes(key) && oldSettings[key as keyof typeof oldSettings] !== updateSettings[key as keyof typeof updateSettings]) {
-            throw forbidden(`User is not allowed to update setting ${key}`)
-          }
+      const current = (record.settings ?? {}) as Prisma.JsonObject
+      const changes = Object.entries(settings).filter(([key, value]) =>
+        !["id", "type", "tags"].includes(key) && value !== undefined
+      )
+      const userSettings = [
+        "acceptPaymentsAutomatically",
+        "acceptPaymentsWhitelist",
+        "acceptExternalPaymentsAutomatically"
+      ]
+      for (const [key, value] of changes) {
+        if (!isAdmin && !userSettings.includes(key) && current[key] !== value) {
+          throw forbidden(`User is not allowed to update setting ${key}`)
         }
       }
 
-      const fullSettings = {
-        ...oldSettings,
-        ...updateSettings
-      }
+      const merged = { ...current, ...Object.fromEntries(changes) }
+      // Delete null entries.
+      const json = Object.fromEntries(Object.entries(merged).filter(([, value]) => value !== null))
 
-      // Delete the entries set to null.
-      const deleteNull = (obj: any) => {
-        for (const key in obj) {
-          if (obj[key] === null) {
-            delete obj[key]
-          }
-        }
+      if (settings.tags) {
+        await this.updateAccountTags(tx, id, record.tags, settings.tags)
       }
-      deleteNull(fullSettings)
-      
-      await this.db().account.update({
-        data: { settings: fullSettings },
-        where: { id: account.id }
+      const updated = await tx.account.update({
+        where: { id },
+        data: changes.length ? { settings: json } : {},
+        include: { tags: true },
       })
-    }
-
-    return await this.getAccountSettings(ctx, settings.id as string)
-    
+      return recordToAccount(updated, this.currency()).settings
+    })
   }
 
-  async updateAccountTags(account: FullAccount, tags: Tag[]) {
-    if (tags.some(tag => tag.id && !account.settings.tags?.some(existing => existing.id === tag.id))) {
+  private async updateAccountTags(tx: Prisma.TransactionClient, accountId: string, saved: AccountTag[], tags: Tag[]) {
+    const savedHashes = new Map(saved.map(tag => [tag.id, tag.hash]))
+    const ids = tags.flatMap(tag => tag.id ? [tag.id] : [])
+    if (ids.some(id => !savedHashes.has(id))) {
       throw forbidden("Tag does not belong to this account")
     }
-    // Check all tags have name and either value or id (it is ok to update the name of a tag without changing the vaue)
-    if (tags.some(t => !t.name || (!t.value && !t.id))) {
-      throw badRequest("Tag name and value are required")
-    // Check for repeated values or names
-    } else if (tags.some(t => tags.filter(t2 => t2.name === t.name || t2.value === t.value).length > 1)) {
+
+    const names = tags.map(tag => tag.name)
+    if (new Set(names).size !== names.length || new Set(ids).size !== ids.length) {
       throw badRequest("Repeated tag")
     }
-    
-    // Compute tag hashes
-    const data = await Promise.all(tags.map(async t => ({
-      id: t.value ? undefined : t.id,
-      hash: t.value ? await this.accountTagHash(t.value as string) : undefined,
-      name: t.name,
-      accountId: account.id
-    })))
-
-    type TagWithHash = { hash: string, name: string, accountId: string }
-    type TagWithId = { id: string, name: string, accountId: string }
-
-    const newTags = data.filter(t => !t.id) as TagWithHash[]
-    const updateTags = data.filter(t => t.id) as TagWithId[]
-
-    // Update tag records (delete + update + insert).
-    await this.db().$transaction(async (t) => {
-      await t.accountTag.deleteMany({
-        where: { 
-          id: { 
-            notIn: updateTags.map(t => t.id as string)
-          },
-          accountId: account.id
-        }
-      })
-      for (const tag of updateTags) {
-        await t.accountTag.update({
-          where: { id: tag.id, accountId: account.id },
-          data: { name: tag.name }
-        })
+    const namesByHash = new Map<string, string>()
+    for (const { id, name, value } of tags) {
+      // A scan identifies a physical tag. A saved ID supplies its hash when editing without a scan.
+      const hash = value ? await this.accountTagHash(value) : id && savedHashes.get(id)
+      if (!name || !hash) {
+        throw badRequest("Tag name and value or id are required")
       }
-      await t.accountTag.createMany({
-        data: newTags,
-      })
-    })
+      if (namesByHash.has(hash)) {
+        throw badRequest("Repeated tag")
+      }
+      namesByHash.set(hash, name)
+    }
+
+    await tx.accountTag.deleteMany({ where: { accountId, hash: { notIn: [...namesByHash.keys()] } } })
+    for (const tag of saved) {
+      const name = namesByHash.get(tag.hash)
+      if (name && name !== tag.name) {
+        await tx.accountTag.update({ where: { id: tag.id }, data: { name } })
+      }
+      namesByHash.delete(tag.hash)
+    }
+
+    // Only newly scanned tags remain.
+    const data = Array.from(namesByHash, ([hash, name]) => ({ accountId, hash, name }))
+    try {
+      await tx.accountTag.createMany({ data })
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw badRequest("Tag is already in use")
+      }
+      throw error
+    }
   }
 
   async updateAccountBalance(account: FullAccount): Promise<void> {
@@ -661,8 +639,7 @@ export class AccountControllerImpl extends AbstractCurrencyController implements
   }
 
   /**
-   * We don't save the tag id in the DB, but a hash of the tag value.
-   * Tags need to be searchable so we can't salt the hash with a unique string.
+   * Hash the scanned value deterministically so the tag can be looked up later.
    */
   async accountTagHash(value: string) {
     const key = await deriveKey(value, "komunitin.org")

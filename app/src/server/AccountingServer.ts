@@ -8,6 +8,7 @@ import ApiSerializer from "./ApiSerializer";
 import { filter, sort, search } from "./ServerUtils";
 import { inflections } from "inflected"
 import { v4 as uuid } from "uuid";
+import type { AccountTag } from "@/store/model";
 
 
 const urlAccounting = config.ACCOUNTING_URL;
@@ -445,9 +446,15 @@ export default {
       const currency = schema.currencies.findBy({code: request.params.currency});
       const account = schema.accounts.findBy({id: request.params.id, currencyId: currency.id});
       const settings = schema.accountSettings.findBy({accountId: account.id});
-      const body = JSON.parse(request.requestBody);
-      settings.update(body.data.attributes);
-      return new Response(200, undefined, settings);
+      const { attributes } = JSON.parse(request.requestBody).data
+      if (attributes.tags) {
+        attributes.tags = attributes.tags.map(({ id, name, value }: AccountTag) => {
+          const saved = settings.tags.find((tag: any) => value ? tag.__value__ === value : tag.id === id)
+          return { id: saved?.id ?? uuid(), name, __value__: value ?? saved?.__value__, updated: new Date().toJSON() }
+        })
+      }
+      settings.update(attributes)
+      return settings
     });
 
     // Get trustlines

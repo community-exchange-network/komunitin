@@ -56,7 +56,9 @@
             {{ $t('nfcTagsText') }}
           </div>
           <nfc-tags-list
-            v-model="tags"
+            :model-value="account?.settings.attributes.tags ?? []"
+            :disable="savingTags"
+            @update:model-value="saveTags"
           />
         </div>
         <div class="q-mt-lg">
@@ -269,46 +271,30 @@ const saveMemberUser = async (resource: DeepPartial<MemberUser>) => {
 }
 
 // Account settings
-const tags = ref()
-watchEffect(() => {
-  tags.value = accountSettings.value?.attributes.tags ?? undefined
-})
-
-const tagsEqual = (a: AccountTag[], b?: AccountTag[] | null) => {
-  if (!b) {
-    return a.length === 0
+const savingTags = ref(false)
+const saveTags = async (tags: AccountTag[]) => {
+  savingTags.value = true
+  try {
+    await saveAccountSettings({
+      attributes: { tags: tags.map(({ id, name, value }) => ({ id, name, value })) },
+    })
+  } finally {
+    savingTags.value = false
   }
-  if (a.length !== b.length) {
-    return false
-  }
-  return a.every((tag, i) => tag.id === b[i].id)
 }
 
-const settingsEqual = (a: AccountSettings, b: AccountSettings) => {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const {tags: tagsA, ...restA} = a.attributes
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const {tags: tagsB, ...restB} = b.attributes
-  return isEqual(restA, restB)
+const attributesWithoutTags = ({ attributes }: AccountSettings) => {
+  const preferences = { ...attributes }
+  delete preferences.tags
+  return preferences
 }
 
-watch([accountSettings, tags], async () => {
-  let save = false
-  let attributes: Partial<AccountSettings["attributes"]> = {}
-  
-  if (tags.value !== undefined && !tagsEqual(tags.value, account.value?.settings.attributes.tags)) {
-    attributes.tags = tags.value
-    save = true
-  }
-  if (accountSettings.value && account.value && !settingsEqual(accountSettings.value, account.value.settings)) {
-    attributes = {
-      ...accountSettings.value.attributes,
-      ...attributes, // overwrite tags.
+watch(accountSettings, async settings => {
+  if (settings && account.value) {
+    const attributes = attributesWithoutTags(settings)
+    if (!isEqual(attributes, attributesWithoutTags(account.value.settings))) {
+      await saveAccountSettings({ attributes })
     }
-    save = true
-  }
-  if (save) {
-    await saveAccountSettings({ attributes })
   }
 })
 

@@ -170,6 +170,8 @@ model AccountTag {
 
   accountId String
   account   Account @relation(fields: [accountId], references: [id])
+
+  @@unique([tenantId, hash])
 }
 
 model Transfer {
