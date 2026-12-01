@@ -276,7 +276,9 @@ const saveTags = async (tags: AccountTag[]) => {
   savingTags.value = true
   try {
     await saveAccountSettings({
-      attributes: { tags: tags.map(({ id, name, value }) => ({ id, name, value })) },
+      attributes: {
+        tags: tags.map(({ id, name, value }) => value ? { name, value } : { id, name }),
+      },
     })
   } finally {
     savingTags.value = false
