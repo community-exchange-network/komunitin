@@ -1,5 +1,4 @@
-import { AccountKind, type AccountTag, Prisma } from "../generated/prisma/client"
-
+import { AccountKind, type AccountTag, type Prisma } from "../generated/prisma/client"
 import { type Account, type AccountRecord, type AccountSettings, AccountStatus, type AccountWithStats, type FullAccount, type InputAccount, recordToAccount, type Tag, type UpdateAccount, type User, userHasAccount } from "../model";
 import { CollectionOptions, CsvCollectionOptions, StatsField } from "../server/request";
 import { Context, systemContext } from "../utils/context";
