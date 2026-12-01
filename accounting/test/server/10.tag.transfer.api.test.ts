@@ -89,12 +89,6 @@ describe('Preauthorized transfers with NFC tags', async () => {
     assert.deepEqual(after.body.data.attributes.tags, tags)
   })
 
-  await it('Get account by tag', async () => {
-    const response = await t.api.get(`/TEST/accounts?filter[tag]=tag-1-1234567890`, t.user2)
-    assert.equal(response.body.data.length, 1)
-    assert.equal(response.body.data[0].id, t.account1.id)
-  })
-
   await it('Transfer with tag', async () => {
     // allow user2 to perform payment requests with tags.
     await t.api.patch(`/TEST/accounts/${t.account2.id}/settings`, {
@@ -246,5 +240,45 @@ describe('Preauthorized transfers with NFC tags', async () => {
     assert.equal(response.body.data.attributes.tags.length, 2)
     assert.equal(response.body.data.attributes.tags[0].name, 'Tag 1')
     assert.equal(response.body.data.attributes.tags[1].name, 'Tag 2')
+  })
+
+  it('Rename a saved tag without rescanning and find the account with the same tag', async () => {
+    const path = `/TEST/accounts/${t.account1.id}/settings`
+    const settings = await t.api.get(path, t.user1)
+    const [wallet, spare] = settings.body.data.attributes.tags
+    const renamed = await t.api.patch(path, {
+      data: { attributes: { tags: [{ id: wallet.id, name: 'Wallet' }, { id: spare.id, name: spare.name }] } }
+    }, t.user1)
+    assert.equal(renamed.body.data.attributes.tags.find((tag: { id: string }) => tag.id === wallet.id)?.name, 'Wallet')
+
+    const response = await t.api.get(`/TEST/accounts?filter[tag]=tag-1-1234567890`, t.user2)
+    assert.equal(response.body.data.length, 1)
+    assert.equal(response.body.data[0].id, t.account1.id)
+  })
+
+  it('Keeps the previous tag and payment preferences when a replacement tag is already in use', async () => {
+    const path = `/TEST/accounts/${t.account2.id}/settings`
+    const before = (await t.api.get(path, t.user2)).body.data.attributes
+    await t.api.patch(path, {
+      data: { attributes: {
+        acceptPaymentsAutomatically: !before.acceptPaymentsAutomatically,
+        tags: [{ name: 'Replacement', value: 'tag-1-1234567890' }],
+      } }
+    }, t.user2, 400)
+
+    const after = (await t.api.get(path, t.user2)).body.data.attributes
+    assert.deepEqual(after.tags, before.tags)
+    assert.equal(after.acceptPaymentsAutomatically, before.acceptPaymentsAutomatically)
+  })
+
+  it('can reuse an NFC tag after deleting its account', async () => {
+    const tag = { name: 'Keyring', value: 'tag-to-reuse' }
+    const settings = { data: { attributes: { tags: [tag] } } }
+    await t.api.patch(`/TEST/accounts/${t.account0.id}/settings`, settings, t.admin)
+    await t.api.delete(`/TEST/accounts/${t.account0.id}`, t.admin)
+    await t.api.patch(`/TEST/accounts/${t.account2.id}/settings`, settings, t.user2)
+
+    const lookup = await t.api.get(`/TEST/accounts?filter[tag]=${tag.value}`, t.user2)
+    assert.deepEqual(lookup.body.data.map((account: { id: string }) => account.id), [t.account2.id])
   })
 })
