@@ -93,6 +93,7 @@ export default {
     currency: Factory.extend({
       codeType: "CEN",
       code: (i: number) => `CUR${i}`,
+      created: () => new Date().toISOString(),
       name: () => faker.hacker.noun(),
       namePlural: () => faker.hacker.noun() + "s",
       symbol: () => faker.finance.currencySymbol(),
