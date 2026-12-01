@@ -2,13 +2,16 @@
 
 This service uses the [Stellar](https://stellar.org) blockchain to define the currencies, accounts, and transfers of the community.
 
-## Build
+## Setup
 
 Run commands from `accounting/` unless stated otherwise.
 
 ```bash
 pnpm install
+pnpm prisma generate
 ```
+
+The accounting service defaults to the local PostgreSQL database on port 5432. Set `DATABASE_URL` to override it. Prisma CLI commands that connect to the database read the URL from the environment or `.env`.
 
 ## Run dev server standalone (with DB and local Stellar)
 
@@ -17,11 +20,11 @@ This is the right environment to develop the service and execute tests. Start th
 ```bash
 cp .env.test .env
 docker compose up -d
-pnpm reset-db
+pnpm prisma migrate deploy
 pnpm dev
 ```
 
-Stellar Horizon and Friendbot can take a few seconds to start. `pnpm reset-db` deletes the configured database contents.
+Stellar Horizon and Friendbot can take a few seconds to start.
 
 ## Run dev server with local services (with testnet Stellar)
 
@@ -40,9 +43,12 @@ Note for developers on WSL2: `host.docker.internal` must resolve to the WSL2 hos
 
 ## Test
 
-Execute all the tests using the standalone setup above. Server tests reset the database, so keep `.env` and `.env.test` pointed at the test database.
+Use a dedicated test database. Prisma applies migrations using `.env`. The test runner loads `.env.test`, and the server suites clear existing test data between suites.
 
 ```bash
+cp .env.test .env
+docker compose up -d
+pnpm prisma migrate deploy
 pnpm test
 ```
 

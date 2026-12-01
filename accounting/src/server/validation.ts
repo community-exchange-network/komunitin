@@ -295,7 +295,7 @@ export namespace Validators {
     body(`${path}.acceptExternalPaymentsAutomatically`).optional().custom(value => isBooleanOrNull(value)),
     body(`${path}.hideBalance`).optional().isBoolean(),
     
-    body(`${path}.tags.*.name`).notEmpty().optional(),
+    body(`${path}.tags.*.name`).isString().isLength({ min: 1, max: 255 }),
     body(`${path}.tags.*.value`).isString().notEmpty().optional(),
     body(`${path}.tags.*.id`).isUUID().optional(),
     body(`${path}.tags`).isArray().optional(),

@@ -1,4 +1,4 @@
-import { type Account as AccountRecord, type AccountTag as AccountTagRecord, type Prisma, type AccountKind as PrismaAccountKind, type User as UserRecord } from '@prisma/client'
+import type { Account as AccountRecord, AccountTag as AccountTagRecord, Prisma, AccountKind as PrismaAccountKind, User as UserRecord } from '../generated/prisma/client'
 import { Optional, WithRequired } from '../utils/types'
 import { Currency } from './currency'
 import { User } from './user'
@@ -186,6 +186,6 @@ export const recordToAccount = (record: AccountRecordComplete, currency: Currenc
   }
 }
 
-export const userHasAccount = (user: User, account: Account): boolean | undefined => {
-  return account.users?.some(u => u.id === user.id)
+export const userHasAccount = (user: User, account: Account | AccountRecordComplete): boolean | undefined => {
+  return account.users?.some(owner => ("user" in owner ? owner.user : owner).id === user.id)
 }

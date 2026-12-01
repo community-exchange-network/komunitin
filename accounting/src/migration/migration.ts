@@ -1,4 +1,4 @@
-import { type Migration as MigrationRecord, type Prisma } from "@prisma/client"
+import type { Migration as MigrationRecord, Prisma } from "../generated/prisma/client"
 
 export interface MigrationLogEntry {
   time: string, // ISO 8601 format

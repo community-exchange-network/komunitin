@@ -10,7 +10,6 @@ RUN pnpm install
 
 COPY . .
 
-ENV DATABASE_URL="postgresql://social:social@localhost:5434/social?schema=public"
 RUN pnpm prisma generate
 
 RUN pnpm run build

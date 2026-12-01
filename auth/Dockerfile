@@ -12,8 +12,6 @@ RUN pnpm install --frozen-lockfile
 
 COPY . .
 
-ENV DATABASE_URL=postgresql://auth:auth@localhost:5435/auth?schema=public
-
 RUN pnpm prisma generate
 RUN pnpm run build
 

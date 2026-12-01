@@ -10,6 +10,7 @@ const loadConfig = () => {
 
   // Build configuration object
   const config = {
+    DATABASE_URL: process.env.DATABASE_URL ?? "postgresql://accounting:accounting@localhost:5432/accounting?schema=public",
     STELLAR_NETWORK: (process.env.STELLAR_NETWORK || "testnet") as "testnet" | "local" | "public",
     STELLAR_HORIZON_URL: process.env.STELLAR_HORIZON_URL ||  "https://horizon-testnet.stellar.org",
     STELLAR_FRIENDBOT_URL: process.env.STELLAR_FRIENDBOT_URL || "https://friendbot.stellar.org",
@@ -43,6 +44,9 @@ const loadConfig = () => {
   // Validate some config
   if (!["testnet", "local", "public"].includes(config.STELLAR_NETWORK)) {
     throw badConfig("Invalid STELLAR_NETWORK config")
+  }
+  if (!config.DATABASE_URL) {
+    throw badConfig("DATABASE_URL must not be empty")
   }
   if (!config.ACCOUNTING_CLIENT_SECRET) {
     throw badConfig("ACCOUNTING_CLIENT_SECRET is required")

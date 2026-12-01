@@ -1,6 +1,6 @@
 import { Express } from "express"
 import { http, HttpResponse, passthrough, RequestHandler } from "msw"
-import { setupServer, SetupServerApi } from 'msw/node'
+import { setupServer, type SetupServer } from 'msw/node'
 import { logger } from "../../src/utils/logger"
 import request from "supertest"
 import TestAgent from "supertest/lib/agent"
@@ -98,7 +98,7 @@ const getHandlers = (app: Express) => [
   }),
 ]
 
-let server: SetupServerApi;
+let server: SetupServer
 
 export const startServer = (app: Express) => {
   notificationStatuses = []

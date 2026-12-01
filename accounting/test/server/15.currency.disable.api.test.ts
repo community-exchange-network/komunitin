@@ -1,33 +1,7 @@
 import { describe, it } from "node:test"
 import assert from "node:assert"
-import { PrismaClient } from "@prisma/client"
-
-import { tenantDb } from "../../src/controller/multitenant"
 import { userAuth } from "./api.data"
 import { setupServerTest } from './setup'
-
-const readCurrencyStateFromDB = async (code: string) => {
-  const prisma = new PrismaClient()
-  const db = tenantDb(prisma, code)
-
-  try {
-    const currency = await db.currency.findUniqueOrThrow({
-      where: { code },
-    })
-    const accounts = await db.account.findMany({
-      where: {
-        kind: "user",
-      },
-      orderBy: {
-        code: "asc",
-      },
-    })
-
-    return { currency, accounts }
-  } finally {
-    await prisma.$disconnect()
-  }
-}
 
 describe('Currency disable', async () => {
   const t = setupServerTest()
@@ -155,14 +129,17 @@ describe('Currency disable', async () => {
 
     await t.api.get('/DEL2/currency', undefined, 404)
 
-    const { currency } = await readCurrencyStateFromDB('DEL2')
+    const db = t.app.komunitin.service.tenantDb('DEL2')
+    const currency = await db.currency.findUniqueOrThrow({ where: { code: 'DEL2' } })
     assert.equal(currency.status, 'deleted')
   })
 
   it('admin can delete active currency', async () => {
     await t.api.delete('/TEST/currency', t.admin)
 
-    const { currency, accounts } = await readCurrencyStateFromDB('TEST')
+    const db = t.app.komunitin.service.tenantDb('TEST')
+    const currency = await db.currency.findUniqueOrThrow({ where: { code: 'TEST' } })
+    const accounts = await db.account.findMany({ where: { kind: 'user' } })
     assert.equal(currency.status, 'deleted')
     accounts.forEach(account => assert.equal(account.status, 'disabled'))
   })

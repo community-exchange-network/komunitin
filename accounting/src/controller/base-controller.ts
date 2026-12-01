@@ -1,4 +1,4 @@
-import { AccountKind, PrismaClient } from "@prisma/client"
+import { AccountKind, type PrismaClient } from "../generated/prisma/client"
 import { Keypair } from "@stellar/stellar-sdk"
 import cron from "node-cron"
 import { KeyObject } from "node:crypto"

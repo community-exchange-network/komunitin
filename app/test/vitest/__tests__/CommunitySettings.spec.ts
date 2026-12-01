@@ -246,4 +246,21 @@ describe('Community settings', () => {
     await waitFor(() => statusBar.text().includes(wrapper.vm.$t('changesSaved')), true)
     await expectPatch(`${social}/settings`, { minOffers: 4 })
   })
+
+  it('saves the currency symbol without sending the creation timestamp', async () => {
+    await wrapper.vm.$router.push('/groups/GRP0/admin/edit')
+    const symbol = `input[aria-label="${wrapper.vm.$t('currencySymbol')}"]`
+    await waitFor(() => wrapper.find(symbol).exists(), true)
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    onTestFinished(() => fetchSpy.mockRestore())
+    const patchBody = () => fetchSpy.mock.calls.find(([url, options]) =>
+      url === `${config.ACCOUNTING_URL}/GRP0/currency` && options?.method === 'PATCH'
+    )?.[1]?.body
+    await wrapper.get(symbol).setValue('0')
+    await waitFor(() => !!patchBody(), true)
+    const { attributes } = JSON.parse(patchBody() as string).data
+    expect(attributes).toHaveProperty('symbol', '0')
+    expect(attributes).not.toHaveProperty('created')
+  })
 })

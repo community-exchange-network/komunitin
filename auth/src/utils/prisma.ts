@@ -1,12 +1,10 @@
-import pg from 'pg'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { setTimeout } from 'node:timers/promises'
 import { PrismaClient } from '../generated/prisma/client'
 import { config } from '../config'
 import logger from './logger'
 
-const pool = new pg.Pool({ connectionString: config.DATABASE_URL })
-const adapter = new PrismaPg(pool)
+const adapter = new PrismaPg({ connectionString: config.DATABASE_URL })
 const prisma = new PrismaClient({ adapter })
 const DB_RETRY_INTERVAL_MS = 1000
 
@@ -25,7 +23,6 @@ export async function waitForPrisma() {
 
 export async function disconnectPrisma() {
   await prisma.$disconnect()
-  await pool.end()
 }
 
 export default prisma

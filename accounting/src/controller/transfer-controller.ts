@@ -9,7 +9,7 @@ import { CurrencyControllerImpl } from "./currency-controller";
 import { ExternalTransferController } from "./external-transfer-controller";
 import { includeRelations, whereFilter } from "./query";
 import { TransfersPublicService } from "./";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client"
 
 export class TransferControllerImpl  extends AbstractCurrencyController implements TransfersPublicService {
   private externalTransfers: ExternalTransferController

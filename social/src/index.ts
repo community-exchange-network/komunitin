@@ -1,7 +1,7 @@
 import logger from './utils/logger'
 import { startServer } from './app'
 import { startCleanupWorker } from './features/files/worker'
-import { waitForPrisma } from './utils/prisma'
+import prisma, { waitForPrisma } from './utils/prisma'
 
 const main = async () => {
   logger.info('Starting social service...')
@@ -14,6 +14,7 @@ const main = async () => {
     logger.info(`Received ${signal}, shutting down...`)
     await stopFileCleanup()
     await stopServer()
+    await prisma.$disconnect()
     process.exit(0)
   }
 

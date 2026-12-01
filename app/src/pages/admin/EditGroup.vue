@@ -115,10 +115,11 @@ const saveCurrency = (currency: Partial<Currency["attributes"]>) => {
         }
       })
     } else {
+      const { name, namePlural, symbol, decimals } = currency
       return await store.dispatch("currencies/update", {
         group: props.code,
         resource: {
-          attributes: currency
+          attributes: { name, namePlural, symbol, decimals }
         }
       })
     }
