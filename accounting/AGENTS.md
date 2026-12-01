@@ -8,9 +8,10 @@
 
 ```bash
 pnpm install
+pnpm prisma generate
 cp .env.test .env
 docker compose up -d
-pnpm reset-db
+pnpm prisma migrate deploy
 pnpm dev
 pnpm typecheck
 pnpm test-unit
@@ -22,7 +23,7 @@ pnpm build
 ```
 
 - `docker compose up -d` in this folder starts PostgreSQL on port 5432 and Stellar quickstart on port 8000. Stellar friendbot service may take a few minutes to start.
-- `pnpm test` runs unit, ledger, and server tests sequentially. Ledger tests need local Stellar; server tests reset the database. The full test suite takes ~5 minutes to run.
+- `pnpm test` runs unit, ledger, and server tests sequentially. Ledger tests need local Stellar. Apply migrations to the test database before running server tests, which clear its data between suites.
 - If stellar friendbot fails, try recreating the Stellar container.
 
 ## Service Boundaries

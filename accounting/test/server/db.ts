@@ -1,7 +1,6 @@
-import { PrismaClient } from "@prisma/client";
 import { privilegedDb, tenantDb } from "../../src/controller/multitenant";
 import { logger } from "../../src/utils/logger";
-
+import prisma from "../../src/utils/prisma"
 
 export const pseudoRandomGenerator = (seed: number = 12032025) => {
   // Knuth's multiplicative hash function
@@ -23,8 +22,7 @@ export const pseudoRandomGenerator = (seed: number = 12032025) => {
 }
 
 export async function clearDb() {
-  const client = privilegedDb(new PrismaClient())
-  await client.$connect()
+  const client = privilegedDb(prisma)
   //https://www.prisma.io/docs/orm/prisma-client/queries/crud#deleting-all-data-with-raw-sql--truncate
   const tablenames = await client.$queryRaw<
     Array<{ tablename: string }>
@@ -37,7 +35,6 @@ export async function clearDb() {
     .join(', ')
 
   await client.$executeRawUnsafe(`TRUNCATE TABLE ${tables} CASCADE;`)
-  await client.$disconnect()
   logger.info("Database cleared")
 }
 
@@ -50,8 +47,7 @@ export async function clearDb() {
  * @param end 
  */
 export async function seedAccounts(tenantId: string, n: number, start: Date, end: Date) {
-  const client = tenantDb(new PrismaClient(), tenantId)
-  await client.$connect()
+  const client = tenantDb(prisma, tenantId)
 
   const currency = await client.currency.findFirst()
   if (currency === null) {
@@ -90,8 +86,7 @@ export async function seedAccounts(tenantId: string, n: number, start: Date, end
  * @param n 
  */
 export async function seedTransfers(tenantId: string, n: number, start: Date, end: Date, userId: string) {
-  const client = tenantDb(new PrismaClient(), tenantId)
-  await client.$connect()
+  const client = tenantDb(prisma, tenantId)
   const r = pseudoRandomGenerator()
   const accounts = await client.account.findMany()
 
@@ -138,7 +133,7 @@ export async function seedTransfers(tenantId: string, n: number, start: Date, en
 }
 
 export async function seedCsvStatsTransfers(tenantId: string, accountA: string, accountB: string, userId: string) {
-  const client = tenantDb(new PrismaClient(), tenantId)
+  const client = tenantDb(prisma, tenantId)
   await client.transfer.createMany({
     skipDuplicates: true,
     data: [

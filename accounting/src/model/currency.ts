@@ -1,5 +1,5 @@
 
-import { type Currency as CurrencyRecord, type Prisma } from "@prisma/client";
+import type { Currency as CurrencyRecord, Prisma } from "../generated/prisma/client"
 import { LedgerCurrencyState } from "../ledger";
 import { AtLeast, Optional, Rate } from "../utils/types";
 import { type AccountRecord, FullAccount, recordToAccount } from "./account";

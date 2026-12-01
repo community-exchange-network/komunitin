@@ -1,6 +1,6 @@
 import { type MollieClient, type Payment } from "@mollie/api-client";
 import { createMollieClient } from "@mollie/api-client";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client"
 import { config } from "../config";
 import { AbstractCurrencyController } from "../controller/abstract-currency-controller";
 import { nullToPrismaDBNull } from "../controller/multitenant";

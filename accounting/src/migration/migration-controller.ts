@@ -1,6 +1,6 @@
 import type { Context } from "../utils/context"
 import type { ApiMigration, MigrationData, MigrationLogEntry, MigrationStatus } from "./migration"
-import type { Prisma } from '@prisma/client'
+import type { Prisma } from '../generated/prisma/client'
 import { notFound } from "../utils/error"
 import type { BaseService } from "../controller"
 

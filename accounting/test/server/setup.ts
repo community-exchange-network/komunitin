@@ -10,6 +10,7 @@ import express from "express"
 import expressOasGenerator from "express-oas-generator"
 import { expressOasGeneratorOptions } from "./openapi.generator.options"
 import { Scope } from "../../src/server/auth"
+import prisma from "../../src/utils/prisma"
 
 type UserAuth = ReturnType<typeof userAuth>
 
@@ -104,6 +105,8 @@ export function setupServerTest(createData: boolean = true, graftCreditCommons: 
     stopServer()
     if (test.app) {
       await closeApp(test.app)
+    } else {
+      await prisma.$disconnect()
     }
   })
 

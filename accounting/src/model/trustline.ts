@@ -1,4 +1,4 @@
-import { type Trustline as TrustlineRecord } from "@prisma/client"
+import type { Trustline as TrustlineRecord } from "../generated/prisma/client"
 import { Currency } from "./currency"
 import { ExternalResource, ExternalResourceIdentifier } from "./resource"
 

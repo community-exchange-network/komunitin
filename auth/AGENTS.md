@@ -35,6 +35,8 @@ pnpm dev
 Checks:
 
 ```bash
+cp .env.test .env
+pnpm prisma migrate deploy
 pnpm typecheck
 pnpm test
 pnpm test-one test/auth.test.ts
