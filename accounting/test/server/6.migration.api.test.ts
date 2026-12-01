@@ -332,7 +332,11 @@ describe('Accounting CSV migration API', () => {
     await active.pay({ payeePublicKey: controller.model.keys.issuer, amount: '5' }, {
       account: Keypair.fromSecret(accountSecrets[0]), sponsor,
     })
-    await active.updateMaximumBalance('90', { account: Keypair.fromSecret(accountSecrets[0]), sponsor })
+    await active.updateLimits({ maximumBalance: '90' }, {
+      account: Keypair.fromSecret(accountSecrets[0]),
+      issuer: Keypair.fromSecret(currencySecrets.stellarIssuerSecret),
+      sponsor,
+    })
     await (await ledger.getAccount(controller.model.keys.issuer)).pay({ payeePublicKey: poolKey, amount: '2' }, {
       account: Keypair.fromSecret(currencySecrets.stellarIssuerSecret), sponsor,
     })

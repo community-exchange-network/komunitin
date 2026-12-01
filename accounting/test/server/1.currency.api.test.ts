@@ -78,6 +78,16 @@ describe('Currencies endpoints', async () => {
     const settings = response2.body.included.find((i: any) => i.type === "currency-settings")
     assert(isUuid(settings.id), "The settings id is not a valid UUID")
     assert.equal(settings.attributes.defaultInitialCreditLimit, 1000000)
+    assert.strictEqual(settings.attributes.defaultInitialMaximumBalance, false)
+  })
+
+  await it('reads an omitted initial maximum balance as unlimited for legacy currencies', async () => {
+    const db = t.app.komunitin.service.tenantDb('TES1')
+    await db.$executeRaw`UPDATE "Currency" SET settings = settings - 'defaultInitialMaximumBalance' WHERE code = 'TES1'`
+    const settings = await t.api.get('/TES1/currency/settings', admin1)
+    assert.strictEqual(settings.body.data.attributes.defaultInitialMaximumBalance, false)
+    const account = await t.api.post('/TES1/accounts', { data: {} }, admin1)
+    assert.strictEqual(account.body.data.attributes.maximumBalance, false)
   })
 
   // Helper doing an authenticated post to /currencies, expecting a 400 error.

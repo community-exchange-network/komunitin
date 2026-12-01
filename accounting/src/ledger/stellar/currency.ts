@@ -36,7 +36,7 @@ const paymentToTransfer = (payment: Omit<Horizon.HorizonApi.PaymentOperationResp
 })
 
 // This is the actual value that the Stellar SDK sets for a trustline with undefined limit.
-const UNDEFINED_TRUSTLINE_LIMIT = Big('9223372036854775807').div(10**7)
+export const UNDEFINED_TRUSTLINE_LIMIT = Big('9223372036854775807').div(10**7)
 
 export class StellarCurrency implements LedgerCurrency {
   static GLOBAL_ASSET_CODE = "HOUR"
@@ -596,8 +596,8 @@ export class StellarCurrency implements LedgerCurrency {
    * @param t The transaction builder.
    * @param config Account parameters.
    */
-  private createAccountTransaction(t: TransactionBuilder, config: { publicKey: string, maximumBalance?: string, adminSigner?: string }, signers: Set<string>) {    const sponsorPublicKey = this.ledger.sponsorPublicKey.publicKey()
-    const asset = this.asset()
+  private createAccountTransaction(t: TransactionBuilder, config: { publicKey: string, maximumBalance?: string, adminSigner?: string }, signers: Set<string>) {
+    const sponsorPublicKey = this.ledger.sponsorPublicKey.publicKey()
 
     t.addOperation(Operation.beginSponsoringFutureReserves({
       source: sponsorPublicKey,
@@ -608,21 +608,10 @@ export class StellarCurrency implements LedgerCurrency {
         destination: config.publicKey,
         startingBalance: "0"
       }))
-      // Create trust line
-      .addOperation(Operation.changeTrust({
-        source: config.publicKey,
-        asset,
-        limit: config.maximumBalance
-      }))
-      // Aprove trust line
-      .addOperation(Operation.setTrustLineFlags({
-        source: this.data.issuerPublicKey,
-        asset,
-        trustor: config.publicKey,
-        flags: {
-          authorized: true,
-        }
-      }))
+    // Stellar represents a zero limit by removing the trustline.
+    if (config.maximumBalance === undefined || Big(config.maximumBalance).gt(0)) {
+      this.createTrustline(t, config.publicKey, config.maximumBalance)
+    }
     signers.add(sponsorPublicKey)
     signers.add(this.data.issuerPublicKey)
     signers.add(config.publicKey)
@@ -649,6 +638,15 @@ export class StellarCurrency implements LedgerCurrency {
     t.addOperation(Operation.endSponsoringFutureReserves({
       source: config.publicKey
     }))
+  }
+
+  /** Create and authorize the currency trustline within a sponsored transaction. */
+  createTrustline(builder: TransactionBuilder, account: string, limit?: string) {
+    const asset = this.asset()
+    builder.addOperation(Operation.changeTrust({ source: account, asset, limit }))
+      .addOperation(Operation.setTrustLineFlags({
+        source: this.data.issuerPublicKey, trustor: account, asset, flags: { authorized: true }
+      }))
   }
 
   addCreditTransaction(t: TransactionBuilder, publicKey: string, credit: string, creditAccountBalance: string, signers: Set<string>) {

@@ -18,10 +18,9 @@ export type CurrencySettings = {
    */
   defaultInitialCreditLimit: number
   /**
-   * The maximum balance that will have new accounts by default. Set
-   * to undefined for no limit.
+   * The maximum balance for new accounts, or false for no limit.
    */
-  defaultInitialMaximumBalance?: number | false
+  defaultInitialMaximumBalance: number | false
   /**
    * Users can make payments by default.
    */
@@ -198,7 +197,9 @@ export const recordToCurrency = (record: CurrencyRecord & {externalAccount?: Acc
     
     settings: {
       id: record.id,
-      ...record.settings as CurrencySettings,
+      // Older currencies omitted this setting when new accounts had no limit.
+      defaultInitialMaximumBalance: false,
+      ...record.settings as Partial<CurrencySettings>,
     },
     state: record.state as LedgerCurrencyState,
     

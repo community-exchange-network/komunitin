@@ -18,6 +18,10 @@ export class AccountControllerImpl extends AbstractCurrencyController implements
     super(currencyController)
   }
 
+  private ledgerMaximumBalance(maximumBalance: number | false, creditLimit: number) {
+    return maximumBalance === false ? undefined : this.currencyController.toStringAmount(maximumBalance + creditLimit)
+  }
+
   public async createAccount(ctx: Context, account: InputAccount) {
     // Only the currency owner can create accounts (by now).
     const admin = await this.users().checkAdmin(ctx)
@@ -48,7 +52,7 @@ export class AccountControllerImpl extends AbstractCurrencyController implements
     
     const ledgerOptions = {
       initialCredit: this.currencyController.toStringAmount(creditLimit),
-      maximumBalance: maximumBalance ? this.currencyController.toStringAmount(maximumBalance + creditLimit) : undefined
+      maximumBalance: this.ledgerMaximumBalance(maximumBalance, creditLimit)
     }
     const {key} = await this.currencyController.ledger.createAccount(ledgerOptions, keys)
     // Store key
@@ -62,7 +66,7 @@ export class AccountControllerImpl extends AbstractCurrencyController implements
         status: AccountStatus.Active,
         // Initialize ledger values with what we have just created.
         creditLimit,
-        maximumBalance: maximumBalance ? maximumBalance : null,
+        maximumBalance: maximumBalance === false ? null : maximumBalance,
         balance: 0,
 
         // Initialize some account settings (others will be taken from currency settings if not set)
@@ -128,7 +132,7 @@ export class AccountControllerImpl extends AbstractCurrencyController implements
 
     if (data.users !== undefined) {
       const newUserIds = data.users.map(u => u.id)
-      const currentUserIds = account.users?.map(u => u.id) || []
+      const currentUserIds = account.users.map(u => u.id)
 
       const usersToAdd = newUserIds.filter(id => !currentUserIds.includes(id))
       const usersToRemove = currentUserIds.filter(id => !newUserIds.includes(id))
@@ -172,8 +176,7 @@ export class AccountControllerImpl extends AbstractCurrencyController implements
     await this.db().transaction(async (tx) => {
       // get the critical data for the update with a "FOR UPDATE" lock.
       const [record] = await tx.$queryRaw`SELECT * FROM "Account" WHERE id = ${data.id} FOR UPDATE` as AccountRecord[]
-      const lockedAccount = recordToAccount(record, this.currency())
-      const { creditLimit, maximumBalance, balance, status } = lockedAccount
+      const { creditLimit, maximumBalance, balance, status } = recordToAccount(record, this.currency())
 
       if (data.status && data.status !== status) {
         if (status === AccountStatus.Active && isDisabledOrSuspended(data.status)) {
@@ -189,9 +192,7 @@ export class AccountControllerImpl extends AbstractCurrencyController implements
           await this.currencyController.ledger.enableAccount({
             balance: this.currencyController.toStringAmount(balance + creditLimit),
             credit: this.currencyController.toStringAmount(creditLimit),
-            maximumBalance: maximumBalance 
-              ? this.currencyController.toStringAmount(maximumBalance + creditLimit) 
-              : undefined,
+            maximumBalance: this.ledgerMaximumBalance(maximumBalance, creditLimit),
           }, {
             account: await this.keys().retrieveKey(account.key),
             issuer: await this.keys().issuerKey(),
@@ -207,55 +208,35 @@ export class AccountControllerImpl extends AbstractCurrencyController implements
         }
       }
 
-      // Update maximum balance, either on maximum balance or credit limit change.
-      const newMaxBalance = data.maximumBalance !== undefined ? data.maximumBalance : maximumBalance
-      const newCreditLimit = data.creditLimit !== undefined ? data.creditLimit as number: creditLimit
-      if ((newMaxBalance !== maximumBalance) || (newMaxBalance && newCreditLimit !== creditLimit)) {
+      const newMaxBalance = data.maximumBalance ?? maximumBalance
+      const newCreditLimit = data.creditLimit ?? creditLimit
+      const maximumBalanceChanged = newMaxBalance !== maximumBalance
+      const creditLimitChanged = newCreditLimit !== creditLimit
+      if (maximumBalanceChanged || creditLimitChanged) {
         if (isDisabledOrSuspended(status)) {
-          throw badRequest("Cannot update maximum balance of disabled or suspended accounts. Enable the account first.")
+          throw badRequest("Cannot update limits of disabled or suspended accounts. Enable the account first.")
         }
         if (status === AccountStatus.Active) {
           const ledgerAccount = await this.currencyController.ledger.getAccount(account.key)
-          const ledgerMaximumBalance = newMaxBalance 
-            ? this.currencyController.toStringAmount(newMaxBalance + newCreditLimit)
-            : undefined // no limit
-            
-          await ledgerAccount.updateMaximumBalance(ledgerMaximumBalance, {
-            sponsor: await this.keys().sponsorKey(),
-            // Note that we can't sign with the admin key because this logic is used also for the
-            // external trader account, which does not have the admin key as signer.
-            account: await this.keys().retrieveKey(account.key)
-          })
-        }
-      }
-
-      // Update credit limit
-      if (newCreditLimit !== creditLimit) {
-        if (isDisabledOrSuspended(status)) {
-          throw badRequest("Cannot update credit limit of disabled or suspended accounts. Enable the account first.")
-        } 
-        if (status === AccountStatus.Active) {
-          const ledgerAccount = await this.currencyController.ledger.getAccount(account.key)
-
-          await ledgerAccount.updateCredit({
-            newCredit: this.currencyController.toStringAmount(newCreditLimit),
-            currentCredit: this.currencyController.toStringAmount(creditLimit)
+          await ledgerAccount.updateLimits({
+            maximumBalance: this.ledgerMaximumBalance(newMaxBalance, newCreditLimit),
+            creditChange: this.currencyController.toStringAmount(newCreditLimit - creditLimit)
           }, {
+            issuer: await this.keys().issuerKey(),
             sponsor: await this.keys().sponsorKey(),
             credit: newCreditLimit > creditLimit ? await this.keys().creditKey() : undefined,
-            issuer: newCreditLimit > creditLimit ? await this.keys().issuerKey() : undefined,
-            account: newCreditLimit < creditLimit ? await this.keys().retrieveKey(account.key) : undefined
+            account: await this.keys().retrieveKey(account.key)
           })
         }
       }
 
       const updateData: Prisma.AccountUpdateInput = {}
 
-      if (data.creditLimit !== undefined && data.creditLimit !== creditLimit) {
-        updateData.creditLimit = data.creditLimit
+      if (creditLimitChanged) {
+        updateData.creditLimit = newCreditLimit
       }
-      if (data.maximumBalance !== undefined && data.maximumBalance !== maximumBalance) {
-        updateData.maximumBalance = data.maximumBalance === false ? null : data.maximumBalance
+      if (maximumBalanceChanged) {
+        updateData.maximumBalance = newMaxBalance === false ? null : newMaxBalance
       }
       if (data.status && data.status !== status) {
         updateData.status = data.status
@@ -274,7 +255,7 @@ export class AccountControllerImpl extends AbstractCurrencyController implements
 
   filterAccount(user: User|undefined, account: FullAccount): Account {
     // Check if the balance should be hidden.
-    const accountHideBalance = (account.settings.hideBalance ?? this.currency().settings.defaultHideBalance) ?? false
+    const accountHideBalance = account.settings.hideBalance ?? this.currency().settings.defaultHideBalance
     if (!user || (accountHideBalance && !this.users().isAdmin(user) && !userHasAccount(user, account))) {
       // Hide balance for non-admin users.
       return {

@@ -1,6 +1,6 @@
 import { Asset, Horizon, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk"
 import { LedgerAccount, LedgerExternalTransfer, LedgerTransfer, PathQuote } from "../ledger"
-import { StellarCurrency } from "./currency"
+import { StellarCurrency, UNDEFINED_TRUSTLINE_LIMIT } from "./currency"
 import { Big } from "big.js"
 import { logger } from "../../utils/logger"
 import { badRequest, internalError, insufficientBalance } from "../../utils/error"
@@ -74,79 +74,46 @@ export class StellarAccount implements LedgerAccount {
     }
   }
 
-  /**
-   *  Implements LedgerAccount.updateCredit()
-   */
-  async updateCredit({ newCredit, currentCredit }: {
-    newCredit: string, 
-    currentCredit: string}, 
-  keys: {
-    account?: Keypair,
-    credit?: Keypair,
-    issuer?: Keypair,
-    sponsor: Keypair
-  }) {
-    if (!Big(newCredit).eq(currentCredit)) {
-      const diff = Big(newCredit).sub(currentCredit)
-      if (diff.lt(0)) {
-        if (!keys.account) {
-          throw internalError("Required account key when reducing the credit")
-        }
-        await this.pay({
-          payeePublicKey: this.currency.data.creditPublicKey,
-          amount: diff.abs().toString()
-        }, {
-          account: keys.account,
-          sponsor: keys.sponsor
-        })
-      } else {
-        if (!keys.credit) {
-          throw internalError("Required credit key when increasing the credit")
-        }
-        const creditAccount = await this.currency.creditAccount()
-        const builder = this.currency.ledger.transactionBuilder(creditAccount)
-        const signers: Set<string> = new Set()
-        signers.add(keys.credit.publicKey())
-
-        this.currency.addCreditTransaction(
-          builder,
-          this.account?.accountId() as string,
-          diff.toString(),
-          creditAccount.balance(),
-          signers
-        )
-
-        const keyPairs = this.currency.signerKeys(keys, signers)
-        await this.currency.ledger.submitTransaction(builder, keyPairs, keys.sponsor)
-      }
-      logger.info(`Account ${this.accountId} credit updated from ${currentCredit} to ${newCredit}`)
-      return diff.toString()
-    }
-    return "0"
-  }
-
   maximumBalance(): string {
-    const asset = this.currency.asset()
-    const balance = this.stellarBalance(asset)
-    if (!balance) {
-      throw internalError(`Unexpected account without ${asset.code} currency balance`)
-    }
-    return balance.limit
+    return this.stellarBalance(this.currency.asset())?.limit ?? "0"
   }
 
   /**
-   * Implements {@link LedgerAccount#updateMaximumBalance }
+   * Implements {@link LedgerAccount#updateLimits}.
    */
-  async updateMaximumBalance(amount: string | undefined, keys: { account: Keypair, sponsor: Keypair }): Promise<void> {
-    if (amount === undefined || amount !== this.maximumBalance()) {
-      const builder = this.currency.ledger.transactionBuilder(this)
-      builder.addOperation(Operation.changeTrust({
-        asset: this.currency.asset(),
-        limit: amount,
+  async updateLimits({ maximumBalance, creditChange = "0" }: { maximumBalance: string | undefined, creditChange?: string },
+    keys: { account: Keypair, sponsor: Keypair, issuer: Keypair, credit?: Keypair }) {
+    const asset = this.currency.asset()
+    const line = this.stellarBalance(asset)
+    const change = Big(creditChange)
+    const creditAccount = change.gt(0) ? await this.currency.creditAccount() : undefined
+    const builder = this.currency.ledger.transactionBuilder(creditAccount ?? this)
+    const signers = new Set<string>()
+
+    // Return credit before shrinking the trustline, and raise the limit before issuing credit.
+    if (change.lt(0)) {
+      builder.addOperation(Operation.payment({
+        source: this.accountId, destination: this.currency.data.creditPublicKey, asset, amount: change.abs().toFixed()
       }))
-      // Note that it is not necessary to authorize the trustline change with the issuer key.
-      await this.currency.ledger.submitTransaction(builder, [keys.account], keys.sponsor)
-      logger.info(`Account ${this.accountId} maximum balance updated to ${amount}`)
+      signers.add(this.accountId)
+    }
+    if (!Big(maximumBalance ?? UNDEFINED_TRUSTLINE_LIMIT).eq(line?.limit ?? 0)) {
+      if (line) {
+        builder.addOperation(Operation.changeTrust({ source: this.accountId, asset, limit: maximumBalance }))
+      } else {
+        builder.addOperation(Operation.beginSponsoringFutureReserves({ source: keys.sponsor.publicKey(), sponsoredId: this.accountId }))
+        this.currency.createTrustline(builder, this.accountId, maximumBalance)
+        builder.addOperation(Operation.endSponsoringFutureReserves({ source: this.accountId }))
+        signers.add(keys.sponsor.publicKey())
+        signers.add(keys.issuer.publicKey())
+      }
+      signers.add(this.accountId)
+    }
+    if (creditAccount) {
+      this.currency.addCreditTransaction(builder, this.accountId, creditChange, creditAccount.balance(), signers)
+    }
+    if (signers.size) {
+      await this.currency.ledger.submitTransaction(builder, this.currency.signerKeys(keys, signers), keys.sponsor)
     }
   }
 
@@ -176,6 +143,7 @@ export class StellarAccount implements LedgerAccount {
       if (asset.getIssuer() === this.accountId) {
         return Number.MAX_SAFE_INTEGER.toString()
       }
+      if (asset.equals(this.currency.asset())) return "0"
       throw internalError(`Unexpected account without ${asset.code} currency balance`)
     }
     return balance.balance
@@ -207,11 +175,9 @@ export class StellarAccount implements LedgerAccount {
       }))
     }
     // Remove the trustline.
-    builder.addOperation(Operation.changeTrust({
-      source,
-      asset,
-      limit: "0"
-    }))
+    if (this.stellarBalance(asset)) {
+      builder.addOperation(Operation.changeTrust({ source, asset, limit: "0" }))
+    }
     // Delete the account.
     builder.addOperation(Operation.accountMerge({
       source,

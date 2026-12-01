@@ -1,5 +1,11 @@
 {
-  "definitions": {},
+  "definitions": {
+    "AccountMaximumBalance": {
+      "description": "A non-negative integer in scaled currency units, or false for unlimited. Zero caps the balance at zero. Responses omit this field when the caller cannot view balance limits.",
+      "minimum": 0,
+      "example": false
+    }
+  },
   "host": "127.0.0.1:45881",
   "info": {
     "title": "Komunitin accounting API",
@@ -2039,6 +2045,12 @@
                 "data": {
                   "type": "object",
                   "properties": {
+                    "attributes": {
+                      "type": "object",
+                      "properties": {
+                        "maximumBalance": { "$ref": "#/definitions/AccountMaximumBalance" }
+                      }
+                    },
                     "relationships": {
                       "type": "object",
                       "properties": {
@@ -2127,6 +2139,7 @@
                           "type": "number",
                           "example": 1000
                         },
+                        "maximumBalance": { "$ref": "#/definitions/AccountMaximumBalance" },
                         "key": {
                           "type": "string",
                           "example": "GAZS432QN2JWTUJJEDPQM2ZTT2ZGTCAFJAYPBGIRJF5ZB3VMZPEIFGNH"
@@ -2357,6 +2370,7 @@
                           "creditLimit": {
                             "type": "number"
                           },
+                          "maximumBalance": { "$ref": "#/definitions/AccountMaximumBalance" },
                           "key": {
                             "type": "string"
                           },
@@ -2420,6 +2434,7 @@
                         "code": "TEST0001",
                         "balance": 0,
                         "creditLimit": 1000,
+                        "maximumBalance": false,
                         "key": "GAC43NE5IG2ACKONXRCTFXO4H2VWJ3WIRUOGDJGFZ7QSPZT65SV7VGAD",
                         "created": "2024-10-17T10:29:59.118Z",
                         "updated": "2024-10-17T10:30:00.195Z"
@@ -2633,6 +2648,7 @@
                           "type": "number",
                           "example": 1000
                         },
+                        "maximumBalance": { "$ref": "#/definitions/AccountMaximumBalance" },
                         "key": {
                           "type": "string",
                           "example": "GAC43NE5IG2ACKONXRCTFXO4H2VWJ3WIRUOGDJGFZ7QSPZT65SV7VGAD"
@@ -2833,7 +2849,8 @@
                         "creditLimit": {
                           "type": "number",
                           "example": 2000
-                        }
+                        },
+                        "maximumBalance": { "$ref": "#/definitions/AccountMaximumBalance" }
                       }
                     }
                   }
@@ -2874,6 +2891,7 @@
                           "type": "number",
                           "example": 2000
                         },
+                        "maximumBalance": { "$ref": "#/definitions/AccountMaximumBalance" },
                         "key": {
                           "type": "string",
                           "example": "GAL7IZMF3HNWQXTHI5QU3QIFOT7J5HPRRKZMWEI6PBOBNPFWTJX6LDM2"
@@ -3037,15 +3055,7 @@
                         "type": "string"
                       }
                     }
-                  },
-                  "example": [
-                    {
-                      "status": "500",
-                      "code": "NotImplemented",
-                      "title": "Not Implemented",
-                      "detail": "Updating maximum balance not implemented yet"
-                    }
-                  ]
+                  }
                 }
               }
             }
@@ -3335,6 +3345,23 @@
                         "allowTagPayments": {
                           "type": "boolean",
                           "example": true
+                        },
+                        "acceptPaymentsAfter": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "x-nullable": true,
+                          "description": "Seconds before accepting a pending transfer. Zero disables automatic acceptance after a delay. Null restores the community default."
+                        },
+                        "onPaymentCreditLimit": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "x-nullable": true,
+                          "description": "Maximum credit limit reached through incoming transfers. Zero disables increases. Null restores the community default."
+                        },
+                        "hideBalance": {
+                          "type": "boolean",
+                          "x-nullable": true,
+                          "description": "Null restores the community default."
                         }
                       }
                     }

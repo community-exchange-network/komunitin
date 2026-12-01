@@ -136,11 +136,11 @@
       @update:model-value="settings.acceptPaymentsAutomatically = $event"
     />
     <toggle-item
-      v-if="show('acceptPaymentAfter')"
+      v-if="show('acceptPaymentsAfter')"
       :model-value="enableAcceptPaymentsAfter"
       :label="$t('enableAcceptPaymentsAfter2w')"
       :hint="$t('enableAcceptPaymentsAfter2wHint')"
-      :default-value="def?.acceptPaymentsAfter !== undefined"
+      :default-value="def && !!def.acceptPaymentsAfter"
       :toggle-indeterminate="props.indeterminateStates"
       @update:model-value="enableAcceptPaymentsAfter = $event"
     />
@@ -161,8 +161,9 @@
     </div>
     <input-update
       v-if="show('creditLimit')"
-      v-model="creditLimit"
+      :model-value="props.creditLimit ?? 0"
       :loading="creditLimitLoading"
+      @update:model-value="emit('update:creditLimit', $event)"
     >
       <template #default="{modelValue, updateModelValue}">
         <amount-input
@@ -179,8 +180,9 @@
     </input-update>
     <input-update
       v-if="show('maximumBalance')"
-      v-model="maximumBalance"
+      :model-value="props.maximumBalance || 0"
       :loading="maximumBalanceLoading"
+      @update:model-value="emit('update:maximumBalance', $event)"
     >
       <template #default="{modelValue, updateModelValue}">
         <amount-input
@@ -197,15 +199,17 @@
     </input-update>
     <toggle-item
       v-if="show('onPaymentCreditLimit')"
-      v-model="enableOnPaymentCreditLimit"
+      :model-value="enableOnPaymentCreditLimit"
+      @update:model-value="toggleCreditOnTransfer"
       :label="$t('enableOnPaymentCreditLimit')"
       :hint="$t('enableOnPaymentCreditLimitHint')"
       :toggle-indeterminate="props.indeterminateStates"
-      :default-value="(def === undefined) ? undefined : (def.onPaymentCreditLimit !== undefined)"
+      :default-value="def && !!def.onPaymentCreditLimit"
     />
     <amount-input
       v-if="show('onPaymentCreditLimit')"
-      v-model="onPaymentCreditLimitValue"
+      :model-value="onPaymentCreditLimitValue"
+      @update:model-value="updateCreditOnTransfer"
       :currency="currency"
       :label="$t('onPaymentCreditLimit')"
       standout
@@ -251,7 +255,7 @@ const props = defineProps<{
   creditLimit?: number,
   creditLimitLoading?: boolean,
 
-  maximumBalance?: number|undefined,
+  maximumBalance?: number | false,
   maximumBalanceLoading?: boolean,
 
   settings: AccountSettings,
@@ -264,7 +268,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'update:creditLimit', value: number): void
-  (e: 'update:maximumBalance', value: number|undefined): void
+  (e: 'update:maximumBalance', value: number): void
   (e: 'update:settings', value: AccountSettings): void
 }>()
 
@@ -295,34 +299,33 @@ const show = (key: string) => {
   return true
 }
 
-const creditLimit = computed({
-  get: () => (props.creditLimit ?? 0),
-  set: (value: number) => emit('update:creditLimit', value)
-})
-const maximumBalance = computed<number>({
-  get: () => props.maximumBalance ?? 0,
-  set: (value: number|undefined) => emit('update:maximumBalance', value === 0 ? undefined : value)
-})
-
-const settings = ref(props.settings.attributes)
+const settings = ref({ ...props.settings.attributes })
 const def = computed(() => props.defaults?.attributes)
+// Numeric account overrides use zero to disable a rule. Community switches use false.
+const disabledRule = props.defaults ? 0 : false
 
 const enableAcceptPaymentsAfter = computed({
-  get: () => (settings.value.acceptPaymentsAfter === undefined || settings.value.acceptPaymentsAfter === null) ? null : settings.value.acceptPaymentsAfter !== false,
-  set: (value: boolean | null) => {
-    if (value !== null) {
-      settings.value.acceptPaymentsAfter = value ? 14*24*60*60 : false
-    } else {
-      settings.value.acceptPaymentsAfter = null
-    }
+  get: () => settings.value.acceptPaymentsAfter == null ? null : !!settings.value.acceptPaymentsAfter,
+  set: (enabled: boolean | null) => {
+    settings.value.acceptPaymentsAfter = enabled === null ? null : enabled ? 14 * 24 * 60 * 60 : disabledRule
   }
 })
 
-const enableOnPaymentCreditLimit = ref(settings.value.onPaymentCreditLimit === undefined || settings.value.onPaymentCreditLimit == null ? null : settings.value.onPaymentCreditLimit !== false)
-const onPaymentCreditLimitValue = ref(settings.value.onPaymentCreditLimit ?? def.value?.onPaymentCreditLimit ?? 0)
-watch([enableOnPaymentCreditLimit, onPaymentCreditLimitValue], ([enable, value]) => {
-  settings.value.onPaymentCreditLimit = enable ? value : undefined
-})
+const limit = settings.value.onPaymentCreditLimit
+const enableOnPaymentCreditLimit = ref(limit == null ? null : !!limit)
+const onPaymentCreditLimitValue = ref(limit || def.value?.onPaymentCreditLimit || 0)
+const toggleCreditOnTransfer = (enabled: boolean | null) => {
+  enableOnPaymentCreditLimit.value = enabled
+  if (!enabled || onPaymentCreditLimitValue.value > 0) {
+    settings.value.onPaymentCreditLimit = enabled === null ? null : enabled ? onPaymentCreditLimitValue.value : disabledRule
+  }
+}
+const updateCreditOnTransfer = (amount: number) => {
+  if (enableOnPaymentCreditLimit.value && amount >= 0 && amount !== onPaymentCreditLimitValue.value) {
+    onPaymentCreditLimitValue.value = amount
+    settings.value.onPaymentCreditLimit = amount
+  }
+}
 
 watch(settings, (value) => {
   emit('update:settings', {

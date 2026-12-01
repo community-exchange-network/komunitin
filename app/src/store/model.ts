@@ -343,7 +343,7 @@ export type AccountStatus = "active" | "disabled" | "suspended" | "deleted"
 
 /**
  * Account model
- * Balance and limits may be omitted for privacy; maximumBalance may also be absent when unlimited.
+ * Balance and limits may be omitted for privacy. A visible unlimited maximumBalance is false.
  * 
  * https://github.com/komunitin/komunitin-api/blob/master/accounting/README.md#account
  */

@@ -28,9 +28,9 @@ export const isBooleanOrNull = (value: any) => {
   return value === null || value === true || value === false
 }
 
-export const isNonNegativeIntOrFalse = (value: any) => {
-  return value === false || (typeof value === "number" && Number.isInteger(value) && value >= 0)
-}
+const isNonNegativeInt = (value: any) => Number.isInteger(value) && value >= 0
+export const isNonNegativeIntOrFalse = (value: any) => value === false || isNonNegativeInt(value)
+const isNonNegativeIntOrNull = (value: any) => value === null || isNonNegativeInt(value)
 export namespace Validators {
 
   const isUpdateCurrencySettingsAttributes = (path: string) => [
@@ -125,7 +125,7 @@ export namespace Validators {
       .custom(value => {
         const attributes = value.attributes
         if (attributes) {
-          if (attributes.defaultInitialCreditLimit !== undefined && (!Number.isInteger(attributes.defaultInitialCreditLimit) || attributes.defaultInitialCreditLimit < 0)) {
+          if (attributes.defaultInitialCreditLimit !== undefined && !isNonNegativeInt(attributes.defaultInitialCreditLimit)) {
             throw new Error("defaultInitialCreditLimit must be a non-negative integer")
           }
           if (attributes.defaultInitialMaximumBalance !== undefined && !isNonNegativeIntOrFalse(attributes.defaultInitialMaximumBalance)) {
@@ -137,7 +137,7 @@ export namespace Validators {
           if (attributes.defaultOnPaymentCreditLimit !== undefined && !isNonNegativeIntOrFalse(attributes.defaultOnPaymentCreditLimit)) {
             throw new Error("defaultOnPaymentCreditLimit must be a non-negative integer or false")
           }
-          if (attributes.externalTraderCreditLimit !== undefined && (!Number.isInteger(attributes.externalTraderCreditLimit) || attributes.externalTraderCreditLimit < 0)) {
+          if (attributes.externalTraderCreditLimit !== undefined && !isNonNegativeInt(attributes.externalTraderCreditLimit)) {
             throw new Error("externalTraderCreditLimit must be a non-negative integer")
           }
           if (attributes.externalTraderMaximumBalance !== undefined && !isNonNegativeIntOrFalse(attributes.externalTraderMaximumBalance)) {
@@ -167,7 +167,7 @@ export namespace Validators {
 
   const isUpdateAccountAttributes = (path: string) => [
     body(`${path}.code`).optional(),
-    body(`${path}.maximumBalance`).optional().isInt({min: 0}),
+    body(`${path}.maximumBalance`).optional().custom(isNonNegativeIntOrFalse),
     body(`${path}.creditLimit`).optional().isInt({min: 0}),
     body(`${path}.status`).optional().isIn(["active", "disabled", "suspended"]),
   ]
@@ -286,14 +286,14 @@ export namespace Validators {
     body(`${path}.allowTagPaymentRequests`).optional().custom(value => isBooleanOrNull(value)),
     
     body(`${path}.acceptPaymentsAutomatically`).optional().custom(value => isBooleanOrNull(value)),
-    body(`${path}.acceptPaymentsAfter`).isInt({min: 0}).optional(),
+    body(`${path}.acceptPaymentsAfter`).optional().custom(isNonNegativeIntOrNull),
     body(`${path}.acceptPaymentsWhitelist`).isArray().optional(),
-    body(`${path}.onPaymentCreditLimit`).isInt({min: 0}).optional(),
+    body(`${path}.onPaymentCreditLimit`).optional().custom(isNonNegativeIntOrNull),
     
     body(`${path}.allowExternalPayments`).optional().custom(value => isBooleanOrNull(value)),
     body(`${path}.allowExternalPaymentRequests`).optional().custom(value => isBooleanOrNull(value)),
     body(`${path}.acceptExternalPaymentsAutomatically`).optional().custom(value => isBooleanOrNull(value)),
-    body(`${path}.hideBalance`).optional().isBoolean(),
+    body(`${path}.hideBalance`).optional().custom(isBooleanOrNull),
     
     body(`${path}.tags.*.name`).isString().isLength({ min: 1, max: 255 }),
     body(`${path}.tags.*.value`).isString().notEmpty().optional(),
