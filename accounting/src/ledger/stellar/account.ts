@@ -100,14 +100,13 @@ export class StellarAccount implements LedgerAccount {
     if (!Big(maximumBalance ?? UNDEFINED_TRUSTLINE_LIMIT).eq(line?.limit ?? 0)) {
       if (line) {
         builder.addOperation(Operation.changeTrust({ source: this.accountId, asset, limit: maximumBalance }))
+        signers.add(this.accountId)
       } else {
         builder.addOperation(Operation.beginSponsoringFutureReserves({ source: keys.sponsor.publicKey(), sponsoredId: this.accountId }))
-        this.currency.createTrustline(builder, this.accountId, maximumBalance)
-        builder.addOperation(Operation.endSponsoringFutureReserves({ source: this.accountId }))
         signers.add(keys.sponsor.publicKey())
-        signers.add(keys.issuer.publicKey())
+        this.currency.createTrustline(builder, { source: this.accountId, asset, limit: maximumBalance }, signers)
+        builder.addOperation(Operation.endSponsoringFutureReserves({ source: this.accountId }))
       }
-      signers.add(this.accountId)
     }
     if (creditAccount) {
       this.currency.addCreditTransaction(builder, this.accountId, creditChange, creditAccount.balance(), signers)

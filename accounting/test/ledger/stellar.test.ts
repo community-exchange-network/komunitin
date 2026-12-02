@@ -38,6 +38,7 @@ describe('Creates stellar elements', async () => {
       server: config.STELLAR_HORIZON_URL,
       network: config.STELLAR_NETWORK,
       sponsorPublicKey: sponsor.publicKey(),
+      channelAccountSecretKeys: [Keypair.random().secret()],
       domain: "example.com"
     }, sponsor)
 
@@ -96,6 +97,31 @@ describe('Creates stellar elements', async () => {
     assert.match(accountKey.publicKey(), pubKeyRegex)
     const account = await currency.getAccount(accountKey.publicKey())
     assert.equal(account.balance(), "1000.0000000")
+  })
+
+  await it('creates zero-cap accounts from both the issuer and a channel', async (test) => {
+    const stellar = ledger as StellarLedger
+    const submit = stellar.submitTransactionWithRateLimiting.bind(stellar)
+    let markPending!: () => void
+    let release!: () => void
+    const pending = new Promise<void>(resolve => { markPending = resolve })
+    const gate = new Promise<void>(resolve => { release = resolve })
+    test.mock.method(stellar, 'submitTransactionWithRateLimiting', async (tx: Parameters<typeof submit>[0]) => {
+      markPending()
+      await gate
+      return submit(tx)
+    }, { times: 1 })
+
+    const create = () => currency.createAccount({ initialCredit: "0", maximumBalance: "0" }, { sponsor, issuer: currencyKeys.issuer })
+    const fromIssuer = create()
+    try {
+      await Promise.race([pending, fromIssuer])
+      const { key } = await create()
+      assert.equal((await currency.getAccount(key.publicKey())).maximumBalance(), "0")
+    } finally {
+      release()
+      await fromIssuer
+    }
   })
 
   let account2Key: Keypair
