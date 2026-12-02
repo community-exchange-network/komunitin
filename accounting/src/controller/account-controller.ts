@@ -220,13 +220,14 @@ export class AccountControllerImpl extends AbstractCurrencyController implements
         }
         if (status === AccountStatus.Active) {
           const ledgerAccount = await this.currencyController.ledger.getAccount(account.key)
+          const creditChange = newCreditLimit - creditLimit
           await ledgerAccount.updateLimits({
             maximumBalance: this.ledgerMaximumBalance(newMaxBalance, newCreditLimit),
-            creditChange: this.currencyController.toStringAmount(newCreditLimit - creditLimit)
+            creditChange: this.currencyController.toStringAmount(creditChange)
           }, {
             issuer: await this.keys().issuerKey(),
             sponsor: await this.keys().sponsorKey(),
-            credit: newCreditLimit > creditLimit ? await this.keys().creditKey() : undefined,
+            credit: creditChange > 0 ? await this.keys().creditKey() : undefined,
             account: await this.keys().retrieveKey(account.key)
           })
         }

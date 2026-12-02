@@ -93,6 +93,7 @@ describe('Accounting CSV migration API', () => {
     const original = await fixture()
     const cases = [
       ['currency.csv', 'scale', ''],
+      ['currency.csv', 'scale', '8'],
       ['currency.csv', 'decimals', '3'],
       ['currency.csv', 'name', ' '],
       ['currency.csv', 'symbol', '    '],

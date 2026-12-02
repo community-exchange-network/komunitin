@@ -152,7 +152,9 @@
                           "example": 2
                         },
                         "scale": {
-                          "type": "number",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 7,
                           "example": 4
                         },
                         "rate": {
@@ -280,7 +282,9 @@
                           "example": 2
                         },
                         "scale": {
-                          "type": "number",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 7,
                           "example": 4
                         },
                         "rate": {
@@ -587,7 +591,9 @@
                             "type": "number"
                           },
                           "scale": {
-                            "type": "number"
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 7
                           },
                           "rate": {
                             "type": "object",
@@ -876,7 +882,9 @@
                           "example": 2
                         },
                         "scale": {
-                          "type": "number",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 7,
                           "example": 4
                         },
                         "rate": {
@@ -1135,6 +1143,11 @@
                           "type": "string",
                           "example": "Testies2"
                         },
+                        "scale": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 7
+                        },
                         "settings": {
                           "type": "object",
                           "properties": {
@@ -1197,7 +1210,9 @@
                           "example": 2
                         },
                         "scale": {
-                          "type": "number",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 7,
                           "example": 4
                         },
                         "rate": {

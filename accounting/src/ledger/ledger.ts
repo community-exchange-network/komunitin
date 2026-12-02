@@ -19,6 +19,9 @@ import TypedEmitter from "typed-emitter"
  */
 export type KeyPair = StellarKeyPair
 
+/** Number of decimal places in a Stellar ledger amount. */
+export const LEDGER_SCALE = 7
+
 /**
  * Configurable parameters for a Currency.
  * 

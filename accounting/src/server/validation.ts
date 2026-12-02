@@ -1,4 +1,5 @@
 import { body } from "express-validator"
+import { LEDGER_SCALE } from "../ledger/ledger"
 
 
 const jsonApiAnyResource = (path: string) => [
@@ -68,7 +69,7 @@ export namespace Validators {
     body(`${path}.namePlural`).optional().isString().trim().notEmpty(),
     body(`${path}.symbol`).optional().isString().trim().isLength({max: 3, min: 1}),
     body(`${path}.decimals`).optional().isInt({max: 8, min: 0}),
-    body(`${path}.scale`).optional().isInt({max: 12, min: 0}),
+    body(`${path}.scale`).optional().isInt({max: LEDGER_SCALE, min: 0}),
     body(`${path}.rate.n`).optional().isInt({min: 1}).default(1),
     body(`${path}.rate.d`).optional().isInt({min: 1}).default(1),
   ]

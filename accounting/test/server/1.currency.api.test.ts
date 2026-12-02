@@ -148,6 +148,7 @@ describe('Currencies endpoints', async () => {
   await it('repeated code', async () => badPost({code: "TES1"}))
   await it('incorrect code', async () => badPost({code: "EUR", rate: undefined}))
   await it('missing rate', async () => badPost({code: "ERRO", rate: undefined}))
+  await it('rejects a currency scale above seven', async () => badPost({code: "ERRO", scale: 8}))
   await it('incorrect div by zero rate', async () => badPost({code: "ERRO", rate: {n: 1, d: 0}}))
   await it('incorrect zero rate', async () => badPost({code: "ERRO", rate: {n: 0, d: 1}}))
   await it('incorrect negative rate', async () => badPost({code: "ERRO", rate: {n: -1, d: 1}}))
