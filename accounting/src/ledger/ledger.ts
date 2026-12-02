@@ -443,8 +443,15 @@ export interface LedgerAccount {
    * Set the maximum ledger balance (including credit) and apply any credit change atomically.
    * The credit key is required for a credit increase.
    */
-  updateLimits(data: { maximumBalance: string | undefined, creditChange?: string },
-    keys: { account: KeyPair, sponsor: KeyPair, issuer: KeyPair, credit?: KeyPair }): Promise<void>
+  updateLimits(data: { 
+    maximumBalance: string | undefined, 
+    creditChange?: string 
+  },keys: {
+    sponsor: KeyPair,
+    credit?: KeyPair
+    account: KeyPair,
+    issuer: KeyPair,
+  }): Promise<void>
 
   /**
    * Disable an active account. It wont be able to send or receive payments until it is 

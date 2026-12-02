@@ -188,9 +188,12 @@ export class StellarLedger implements Ledger {
   }
 
   /**
-   * Add the requested account to the supplied signer set when it is the transaction source.
-   * The ledger signs for channels used by concurrent transactions.
-   * Sequential transactions require the requested account to be free.
+   * Return a TransactionBuilder with fee and network.
+   * @param account The source account.
+   * @param options
+   *  - sequential: If true, don't use channel accounts and don't optimistically set sequence numbers to 
+   * avoid parallel transactions from the same account.
+   * @returns 
    */
   transactionBuilder(account: StellarAccount, options: { sequential?: boolean } = {}, signers?: Set<string>): TransactionBuilder {
     const source = account.getStellarAccount()
