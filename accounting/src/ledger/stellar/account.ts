@@ -142,8 +142,7 @@ export class StellarAccount implements LedgerAccount {
       if (asset.getIssuer() === this.accountId) {
         return Number.MAX_SAFE_INTEGER.toString()
       }
-      if (asset.equals(this.currency.asset())) return "0"
-      throw internalError(`Unexpected account without ${asset.code} currency balance`)
+      return "0"
     }
     return balance.balance
   }
