@@ -240,12 +240,16 @@ describe('Accounting CSV migration API', () => {
     assert.deepEqual(await t.app.komunitin.service.privilegedDb().migration.findUnique({ where: { id: legacy.id } }), legacy)
   })
 
-  it('resumes after ledger provisioning succeeds but the worker loses its response', async (test) => {
+  it('resumes after provisioning a zero-cap external trader and losing the response', async (test) => {
     const input = await fixture()
     input.files = Object.fromEntries(Object.entries(input.files).map(([name, csv]) => [name, csv.replaceAll('EXMP', 'RTRY')]))
     input.members = input.members.map(member => ({ ...member, code: member.code.replace('EXMP', 'RTRY') }))
     input.users = input.users.map(user => ({ ...user, id: randomUUID() }))
-    input.files['currency.csv'] = await withCsvValues(input.files['currency.csv'], [{ createdAt: '', updatedAt: '' }])
+    input.files['currency.csv'] = await withCsvValues(input.files['currency.csv'], [{
+      createdAt: '', updatedAt: '',
+      'settings.externalTraderCreditLimit': '0',
+      'settings.externalTraderMaximumBalance': '0',
+    }])
     const service = t.app.komunitin.service
     const createCurrency = service.ledger.createCurrency.bind(service.ledger)
     const failure = test.mock.method(service.ledger, 'createCurrency', async (...args: Parameters<typeof createCurrency>) => {

@@ -375,7 +375,7 @@ export class StellarCurrency implements LedgerCurrency {
       { key: keys.credit, trustline: true },
       { key: keys.admin, trustline: true },
       { key: keys.externalIssuer, trustline: false },
-      { key: keys.externalTrader, trustline: true }
+      { key: keys.externalTrader, trustline: Big(this.config.externalTraderMaximumBalance).gt(0) }
     ]
     const existing = new Set<string>()
     for (const { key, trustline } of accounts) {
