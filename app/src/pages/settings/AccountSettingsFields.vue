@@ -182,7 +182,7 @@
       v-if="show('maximumBalance')"
       :model-value="props.maximumBalance || 0"
       :loading="maximumBalanceLoading"
-      @update:model-value="emit('update:maximumBalance', $event)"
+      @update:model-value="emit('update:maximumBalance', Number($event) || false)"
     >
       <template #default="{modelValue, updateModelValue}">
         <amount-input
@@ -268,7 +268,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'update:creditLimit', value: number): void
-  (e: 'update:maximumBalance', value: number): void
+  (e: 'update:maximumBalance', value: number | false): void
   (e: 'update:settings', value: AccountSettings): void
 }>()
 

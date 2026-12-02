@@ -321,8 +321,7 @@ const updateCreditLimit = (creditLimit: number) => {
 }
 
 const maximumBalanceLoading = ref(false)
-const updateMaximumBalance = (amount: number) => {
-  const maximumBalance = amount === 0 ? false : amount
+const updateMaximumBalance = (maximumBalance: number | false) => {
   if (maximumBalance !== account.value?.attributes.maximumBalance) {
     return saveAccount({ attributes: { maximumBalance } }, maximumBalanceLoading)
   }
