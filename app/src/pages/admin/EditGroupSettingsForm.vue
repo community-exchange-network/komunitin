@@ -61,7 +61,8 @@
       class="input-standout-light"
     />
     <amount-input
-      v-model="defaultInitialMaximumBalance"
+      :model-value="defaultInitialMaximumBalance || 0"
+      @update:model-value="defaultInitialMaximumBalance = $event === 0 ? false : $event"
       :label="$t('maximumBalance')"
       :hint="$t('initialMaximumBalanceHint')"
       :currency="currency"
@@ -357,8 +358,8 @@ const accountSettings = ref({
 } as AccountSettings)
 
 const vals = currencySettings.value.attributes
-const defaultInitialCreditLimit = ref(vals.defaultInitialCreditLimit ?? 0)
-const defaultInitialMaximumBalance = ref(vals.defaultInitialMaximumBalance ?? 0)
+const defaultInitialCreditLimit = ref(vals.defaultInitialCreditLimit)
+const defaultInitialMaximumBalance = ref(vals.defaultInitialMaximumBalance)
 const enableExternalPayments = ref(vals.enableExternalPayments ?? false)
 const enableExternalPaymentRequests = ref(vals.enableExternalPaymentRequests ?? false)
 const enableCreditCommonsPayments = ref(vals.enableCreditCommonsPayments ?? false)

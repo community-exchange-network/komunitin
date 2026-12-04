@@ -93,6 +93,7 @@ describe('Accounting CSV migration API', () => {
     const original = await fixture()
     const cases = [
       ['currency.csv', 'scale', ''],
+      ['currency.csv', 'scale', '8'],
       ['currency.csv', 'decimals', '3'],
       ['currency.csv', 'name', ' '],
       ['currency.csv', 'symbol', '    '],
@@ -239,12 +240,16 @@ describe('Accounting CSV migration API', () => {
     assert.deepEqual(await t.app.komunitin.service.privilegedDb().migration.findUnique({ where: { id: legacy.id } }), legacy)
   })
 
-  it('resumes after ledger provisioning succeeds but the worker loses its response', async (test) => {
+  it('resumes after provisioning a zero-cap external trader and losing the response', async (test) => {
     const input = await fixture()
     input.files = Object.fromEntries(Object.entries(input.files).map(([name, csv]) => [name, csv.replaceAll('EXMP', 'RTRY')]))
     input.members = input.members.map(member => ({ ...member, code: member.code.replace('EXMP', 'RTRY') }))
     input.users = input.users.map(user => ({ ...user, id: randomUUID() }))
-    input.files['currency.csv'] = await withCsvValues(input.files['currency.csv'], [{ createdAt: '', updatedAt: '' }])
+    input.files['currency.csv'] = await withCsvValues(input.files['currency.csv'], [{
+      createdAt: '', updatedAt: '',
+      'settings.externalTraderCreditLimit': '0',
+      'settings.externalTraderMaximumBalance': '0',
+    }])
     const service = t.app.komunitin.service
     const createCurrency = service.ledger.createCurrency.bind(service.ledger)
     const failure = test.mock.method(service.ledger, 'createCurrency', async (...args: Parameters<typeof createCurrency>) => {
@@ -332,7 +337,11 @@ describe('Accounting CSV migration API', () => {
     await active.pay({ payeePublicKey: controller.model.keys.issuer, amount: '5' }, {
       account: Keypair.fromSecret(accountSecrets[0]), sponsor,
     })
-    await active.updateMaximumBalance('90', { account: Keypair.fromSecret(accountSecrets[0]), sponsor })
+    await active.updateLimits({ maximumBalance: '90' }, {
+      account: Keypair.fromSecret(accountSecrets[0]),
+      issuer: Keypair.fromSecret(currencySecrets.stellarIssuerSecret),
+      sponsor,
+    })
     await (await ledger.getAccount(controller.model.keys.issuer)).pay({ payeePublicKey: poolKey, amount: '2' }, {
       account: Keypair.fromSecret(currencySecrets.stellarIssuerSecret), sponsor,
     })

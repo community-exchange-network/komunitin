@@ -3,7 +3,7 @@ import { before, describe, it } from "node:test"
 import { config } from "../../src/config"
 import { Scope } from "../../src/server/auth"
 import { validate as isUuid } from "uuid"
-import { testCurrency, userAuth } from "./api.data"
+import { testCurrency, testTransfer, userAuth } from "./api.data"
 import { seedCsvStatsTransfers } from "./db"
 import { setupServerTest } from "./setup"
 
@@ -30,7 +30,7 @@ describe('Accounts endpoints', async () => {
     assert.equal(response.body.data.attributes.code, 'TEST0000')
     assert.equal(response.body.data.attributes.balance, 0)
     assert.equal(response.body.data.attributes.creditLimit, 1000)
-    assert.equal(response.body.data.attributes.maximumBalance, undefined)
+    assert.strictEqual(response.body.data.attributes.maximumBalance, false)
   })
 
   await it('admin creates user account', async () => {
@@ -321,6 +321,35 @@ describe('Accounts endpoints', async () => {
     assert.equal(updatedAccount.attributes.creditLimit, 20000)
     assert.equal(updatedAccount.attributes.maximumBalance, 5000)
 
+    const path = `/TEST/accounts/${account.id}`
+    const capped = await t.api.patch(path, { data: { attributes: { maximumBalance: 0, creditLimit: 0 } } }, admin)
+    assert.strictEqual(capped.body.data.attributes.maximumBalance, 0)
+    await t.api.patch(`/TEST/accounts/${account0.id}`, { data: { attributes: { creditLimit: 6000 } } }, admin)
+    await t.payment(account0.id, account.id, 1, 'Above zero cap', 'committed', admin, 400)
+    const cleared = await t.api.patch(path, { data: { attributes: { maximumBalance: false } } }, admin)
+    assert.strictEqual(cleared.body.data.attributes.maximumBalance, false)
+    const payment = await t.payment(account0.id, account.id, 6000, 'Above the previous maximum', 'committed', admin)
+    assert.equal(payment.attributes.state, 'committed')
+  })
+
+  it('updates spendable credit by one unit at scale seven', async () => {
+    const admin = userAuth('precision-admin')
+    await t.createCurrency({ code: 'PREC', scale: 7 }, admin)
+    const payer = await t.api.post('/PREC/accounts', { data: { attributes: { creditLimit: 20 } } }, admin)
+    const payerId = payer.body.data.id
+    const payee = await t.createAccount(admin.user, 'PREC', admin)
+    const payment = testTransfer(payerId, payee.id, 20, 'Spend the full credit limit', 'committed')
+
+    const setCredit = (creditLimit: number) => t.api.patch(`/PREC/accounts/${payerId}`, {
+      data: { attributes: { creditLimit } }
+    }, admin)
+    await setCredit(19)
+    const rejected = await t.api.post('/PREC/transfers', payment, admin, 400)
+    assert.equal(rejected.body.errors[0].code, 'InsufficientBalance')
+
+    await setCredit(20)
+    const accepted = await t.api.post('/PREC/transfers', payment, admin)
+    assert.equal(accepted.body.data.attributes.state, 'committed')
   })
 
 })
