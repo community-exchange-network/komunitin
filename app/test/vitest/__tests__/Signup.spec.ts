@@ -8,7 +8,7 @@ import App from "../../../src/App.vue";
 import Avatar from "../../../src/components/Avatar.vue";
 import AvatarField from "../../../src/components/AvatarField.vue";
 import GroupCard from "../../../src/components/GroupCard.vue";
-import { QBtn, QDialog, QFabAction, QInput, QItem, QSelect } from "quasar";
+import { QBtn, QFabAction, QInput, QItem, QSelect } from "quasar";
 import CreateTransactionBtn from "@/components/CreateTransactionBtn.vue";
 import CountryChooser from "@/components/CountryChooser.vue";
 import LocationPicker from "@/components/LocationPicker.vue";
@@ -257,24 +257,7 @@ describe("Signup", () => {
     await flushPromises();
     expect(select.get("input").element.value).toBe("Andorra");
 
-    // Add contact
-    const addContactBtn = wrapper.findAll("button").find(b => b.text() === "Add contact");
-    expect(addContactBtn).toBeDefined();
-    await addContactBtn?.trigger("click");
-    await waitFor(() => wrapper.findComponent(QDialog).exists(), true, "Contact dialog should open");
-    const dialog = wrapper.getComponent(QDialog);
-    const type = dialog.getComponent(QSelect);
-    await type.trigger("click");
-    await waitFor(() => type.findAllComponents(QItem).length > 0, true, "Contact type dropdown should open");
-    const typeMenu = type.findAllComponents(QItem);
-    await typeMenu[0].trigger("click");
-    const input = dialog.getComponent(QInput);
-    expect(input.text()).toBe("Phone");
-    await input.get("input").setValue("123-456-7890");
-    const button = dialog.findAllComponents(QBtn).find(b => b.text() === "Add contact")
-    expect(button).toBeDefined();
-    await button?.trigger("click");
-    await flushPromises();
+    await setInput("Phone", "123-456-7890");
     // Save profile
     const fetchSpy = vi.spyOn(globalThis, "fetch")
     try {
@@ -293,6 +276,9 @@ describe("Signup", () => {
       expect(profilePatchBody.data.type).toBe("members")
       expect(profilePatchBody.data.attributes.description).toBe("Profile updated just before saving.")
       expect(profilePatchBody.data.attributes.location).toBeNull()
+      expect(profilePatchBody.data.attributes.contacts).toEqual([
+        { type: "phone", value: "123-456-7890" }
+      ])
       expect(Object.keys(profilePatchBody.data.attributes)).toEqual([
         "name",
         "description",
