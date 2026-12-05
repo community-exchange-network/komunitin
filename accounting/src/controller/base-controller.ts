@@ -60,7 +60,7 @@ export class BaseControllerImpl implements BasePublicService {
     initNotifications(this)
 
     // run cron every 5 minutes.
-    this.cronTask = cron.schedule("* * * * */5", () => {
+    this.cronTask = cron.schedule("*/5 * * * *", () => {
       this.cron()
     })
 
