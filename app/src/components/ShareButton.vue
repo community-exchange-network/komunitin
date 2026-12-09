@@ -40,10 +40,7 @@ const props = defineProps<{
 }>()
 
 const dialog = ref(false);
-// Is this browser compatible with share API?
-// Experimental API `share` is not (yet) included in Navigator interface.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const navigatorShare = (typeof ((navigator as any)?.share) !== 'undefined');
+const navigatorShare = typeof navigator.share === 'function';
 const pageurl = computed(() => {
   return props.url || window.location.href;
 });
@@ -55,14 +52,20 @@ const shorten = (text: string, maxLength: number): string => {
   return text.substring(0, maxLength - 3) + '...';
 }
 
-const share = () => {
+const share = async () => {
   if (navigatorShare) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (navigator as any).share({
-      title: props.title,
-      text: shorten(props.text, 200),
-      url: pageurl.value
-    });
+    try {
+      await navigator.share({
+        title: props.title,
+        text: shorten(props.text, 200),
+        url: pageurl.value
+      });
+    } catch (error) {
+      // The Web Share API also uses AbortError when no share target is available.
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        throw error;
+      }
+    }
   }
   else {
     // display fallback dialog.
