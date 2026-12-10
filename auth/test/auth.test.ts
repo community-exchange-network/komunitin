@@ -1747,17 +1747,22 @@ describe('Auth Service Integration Tests', () => {
       data: ['superadmin@test.com', 'regular@test.com'].map(email => ({ email, passwordHash, emailVerified: true, status: UserStatus.Active })),
     })
     await prisma.user.create({ data: { id: targetId, email: 'lost@example.org', passwordHash, emailVerified: true, status: UserStatus.Active } })
-    const changeEmail = async (username: string) => {
+    const login = async (username: string) => {
       const { body } = await request(app).post('/token').type('form')
         .send({ grant_type: 'password', client_id: 'komunitin-app', username, password: 'password123', scope: 'superadmin' })
         .expect(200)
-      const res = await request(app).post('/change-email').auth(body.access_token, { type: 'bearer' })
-        .send({ userId: targetId, email: 'recovered@example.org' })
-      return res.status
+      return body.access_token as string
     }
+    const changeEmail = (token: string, userId = targetId) =>
+      request(app).post('/change-email').auth(token, { type: 'bearer' })
+        .send({ userId, email: 'recovered@example.org' })
 
-    assert.strictEqual(await changeEmail('regular@test.com'), 403)
-    assert.strictEqual(await changeEmail('superadmin@test.com'), 200)
+    await changeEmail(await login('regular@test.com')).expect(403)
+    const adminToken = await login('superadmin@test.com')
+    await changeEmail(adminToken, crypto.randomUUID()).expect(400)
+    await changeEmail(adminToken).expect(200)
+    await prisma.user.update({ where: { email: 'superadmin@test.com' }, data: { email: 'former-admin@test.com' } })
+    await changeEmail(adminToken).expect(403)
     assert.strictEqual(fetchCalls.length, 1)
     assertAuthEmailEvent(fetchCalls[0], { name: 'ValidationEmailRequested', userId: targetId, email: 'recovered@example.org', purpose: 'emailChange' })
   })

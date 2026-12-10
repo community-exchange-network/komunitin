@@ -56,7 +56,9 @@ export async function userAuth(req: AuthenticatedRequest, res: Response, next: N
     req.user = {
       id: user.id,
       email: user.email,
-      isSuperadmin: typeof payload.scope === 'string' && payload.scope.split(' ').includes(SUPERADMIN_SCOPE),
+      isSuperadmin: user.email === config.ADMIN_EMAIL
+        && typeof payload.scope === 'string'
+        && payload.scope.split(' ').includes(SUPERADMIN_SCOPE),
     }
     next()
   } catch (err) {

@@ -35,11 +35,17 @@ router.post('/change-email', parseBody, userAuth, rateLimit({ bucket: 'change-em
   const { email } = parsed.data
   // Superadmins may request the change for another user, who still confirms it from the new email.
   const userId = parsed.data.userId ?? req.user!.id
-  if (userId !== req.user!.id && !req.user!.isSuperadmin) {
-    return next(forbidden('Only superadmins can change the email of another user'))
-  }
-
   try {
+    if (userId !== req.user!.id) {
+      if (!req.user!.isSuperadmin) {
+        return next(forbidden('Only superadmins can change the email of another user'))
+      }
+      const target = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } })
+      if (!target) {
+        return next(badRequest('Unknown user'))
+      }
+    }
+
     const existing = await prisma.user.findUnique({ where: { email } })
     if (existing) {
       return next(badRequest('Email is already taken'))

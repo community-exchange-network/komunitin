@@ -256,7 +256,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/StatusResponse'
         '400':
-          description: Invalid request.
+          description: Invalid request or unknown target user.
           content:
             application/json:
               schema:
@@ -268,7 +268,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/JsonApiErrors'
         '403':
-          description: "`userId` targets another user and the token lacks the `superadmin` scope."
+          description: Only the currently configured superadmin with the `superadmin` scope can target another user.
           content:
             application/json:
               schema:
