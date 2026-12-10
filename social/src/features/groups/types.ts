@@ -27,7 +27,7 @@ export interface Group extends DbGroup {
   address: Address
   location: Location | null
   settings: GroupSettings
-  contacts: Contact[] | null
+  contacts: Contact[]
   meta: GroupMeta | null
 }
 

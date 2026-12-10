@@ -121,6 +121,7 @@ describe('Groups endpoints', () => {
     assert.strictEqual(res.body.data.attributes.code, 'alpha-group')
     assert.strictEqual(res.body.data.attributes.status, 'pending')
     assert.deepStrictEqual(res.body.data.attributes.address, {})
+    assert.deepStrictEqual(res.body.data.attributes.contacts, [])
     assert.strictEqual(res.body.data.attributes.location, null)
     assert.ok(Array.isArray(res.body.included))
     assert.strictEqual(res.body.included[0].type, 'group-settings')
@@ -133,6 +134,7 @@ describe('Groups endpoints', () => {
 
     assert.strictEqual(adminView.body.data.attributes.code, 'alpha-group')
     assert.strictEqual(adminView.body.data.attributes.status, 'pending')
+    assert.deepStrictEqual(adminView.body.data.attributes.contacts, [])
     assert.ok(adminView.body.data.id.length > 0)
     assert.ok(subject.length > 0)
 
