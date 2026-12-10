@@ -176,8 +176,9 @@ describe("logged in", () => {
     }
   });
 
-  it("posts a confirmed email to the Social user", async () => {
+  it("updates the Social email at the first login after confirming it signed out", async () => {
     const userId = wrapper.vm.$store.getters.myUser.id
+    await wrapper.vm.$store.dispatch("logout")
     const response = await fetch(`${config.AUTH_URL}/action-token`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -198,7 +199,11 @@ describe("logged in", () => {
       "Email confirmation should succeed"
     );
     expect(wrapper.vm.$route.path).toBe("/login-mail")
-    expect(wrapper.vm.$store.getters.isLoggedIn).toBe(false)
-    expect(wrapper.vm.$store.getters["users/one"](userId).attributes.email).toBe("confirmed@example.com");
+    expect(wrapper.vm.$store.getters["users/one"](userId).attributes.email).not.toBe("confirmed@example.com")
+
+    await wrapper.get("input[type='email']").setValue(" Confirmed@Example.com")
+    await wrapper.get("input[type='password']").setValue("password")
+    await wrapper.get("button[type='submit']").trigger("click")
+    await waitFor(() => wrapper.vm.$store.getters.myUser?.attributes.email, "confirmed@example.com")
   });
 });
