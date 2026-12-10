@@ -1740,6 +1740,28 @@ describe('Auth Service Integration Tests', () => {
       .expect(200)
   })
 
+  test('POST /change-email lets only superadmins target another user', async () => {
+    const passwordHash = await hashPassword('password123')
+    const targetId = '48484848-4848-4848-8848-484848484848'
+    await prisma.user.createMany({
+      data: ['superadmin@test.com', 'regular@test.com'].map(email => ({ email, passwordHash, emailVerified: true, status: UserStatus.Active })),
+    })
+    await prisma.user.create({ data: { id: targetId, email: 'lost@example.org', passwordHash, emailVerified: true, status: UserStatus.Active } })
+    const changeEmail = async (username: string) => {
+      const { body } = await request(app).post('/token').type('form')
+        .send({ grant_type: 'password', client_id: 'komunitin-app', username, password: 'password123', scope: 'superadmin' })
+        .expect(200)
+      const res = await request(app).post('/change-email').auth(body.access_token, { type: 'bearer' })
+        .send({ userId: targetId, email: 'recovered@example.org' })
+      return res.status
+    }
+
+    assert.strictEqual(await changeEmail('regular@test.com'), 403)
+    assert.strictEqual(await changeEmail('superadmin@test.com'), 200)
+    assert.strictEqual(fetchCalls.length, 1)
+    assertAuthEmailEvent(fetchCalls[0], { name: 'ValidationEmailRequested', userId: targetId, email: 'recovered@example.org', purpose: 'emailChange' })
+  })
+
   test('Older email change tokens are invalidated when a new change is requested', async () => {
     const userId = '47474747-4747-4747-8747-474747474747'
     const passwordHash = await hashPassword('password123')

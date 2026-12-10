@@ -10,7 +10,7 @@ import {
 import { NotificationsService } from '../services/notifications'
 import { rateLimit } from '../utils/rate-limit'
 import { userAuth, type AuthenticatedRequest } from '../server/auth'
-import { badRequest } from '../utils/error'
+import { badRequest, forbidden } from '../utils/error'
 import logger from '../utils/logger'
 import { normalizeEmail, normalizedEmailSchema } from '../utils/email'
 import { revokeUserSessions } from '../oidc/adapter'
@@ -19,6 +19,7 @@ import { signupContextSchema } from '../users/signup'
 const router = Router()
 const parseBody = express.json()
 const emailPayloadSchema = z.object({ email: normalizedEmailSchema })
+const changeEmailPayloadSchema = emailPayloadSchema.extend({ userId: z.uuid().optional() })
 const tokenPayloadSchema = z.object({ token: z.string().min(1) })
 const confirmedUserSelect = {
   id: true,
@@ -27,13 +28,16 @@ const confirmedUserSelect = {
 } as const
 
 router.post('/change-email', parseBody, userAuth, rateLimit({ bucket: 'change-email' }), async (req: AuthenticatedRequest, res: Response, next) => {
-  const parsed = emailPayloadSchema.safeParse(req.body)
+  const parsed = changeEmailPayloadSchema.safeParse(req.body)
   if (!parsed.success) {
     return next(badRequest('Missing or invalid new email'))
   }
   const { email } = parsed.data
-
-  const userId = req.user!.id
+  // Superadmins may request the change for another user, who still confirms it from the new email.
+  const userId = parsed.data.userId ?? req.user!.id
+  if (userId !== req.user!.id && !req.user!.isSuperadmin) {
+    return next(forbidden('Only superadmins can change the email of another user'))
+  }
 
   try {
     const existing = await prisma.user.findUnique({ where: { email } })

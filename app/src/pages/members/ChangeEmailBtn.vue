@@ -29,14 +29,15 @@ import { useI18n } from 'vue-i18n'
 
 import DialogFormBtn from '../../components/DialogFormBtn.vue';
 import { Auth } from '@/plugins/Auth';
+import type { User } from '@/store/model';
 
 const props = defineProps<{
-  modelValue?: string
+  user: User
 }>();
 
-const email = ref(props.modelValue ?? '')
-watch(() => props.modelValue, value => {
-  email.value = value ?? ''
+const email = ref(props.user.attributes.email)
+watch(() => props.user.attributes.email, value => {
+  email.value = value
 })
 
 const store = useStore()
@@ -49,9 +50,9 @@ const { t } = useI18n()
 const auth = new Auth()
 
 const changeEmail = async () => {
-  await auth.changeEmail(email.value, store.getters.accessToken)
+  await auth.changeEmail(props.user.id, email.value, store.getters.accessToken)
   Notify.create({
-    message: t('signupVerifyEmailText'),
+    message: t('emailChangeLinkSent', { email: email.value }),
     color: 'positive',
     icon: 'mail'
   })
