@@ -149,6 +149,25 @@ async function provisionSignup(
   }, { root: true })
 }
 
+/**
+ * Copy the email the user just logged in with to Social. Auth revokes all sessions
+ * when an email change is confirmed, so the first login after a change always goes
+ * through here, wherever the change was confirmed.
+ */
+async function syncEmail(context: ActionContext<UserState, never>, loginEmail: string) {
+  // Same normalization as Auth.
+  const email = loginEmail.trim().toLowerCase()
+  const user = context.getters.myUser
+  if (user && user.attributes.email !== email) {
+    await context.dispatch("users/create", {
+      resource: {
+        type: "users",
+        attributes: { email }
+      }
+    }, { root: true })
+  }
+}
+
 export default {
   state: () => ({
     tokens: undefined,
@@ -240,6 +259,7 @@ export default {
         await provisionSignup(context, payload.email, payload.signup)
       }
       await loadUser(context)
+      await syncEmail(context, payload.email)
     },
     /**
      * Reload the current Social user and their selected membership.

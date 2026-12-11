@@ -35,7 +35,7 @@
               :change-credentials="false"
               :debounce="0"
               :member="member"
-              :email="myUser.attributes.email"
+              :user="myUser"
               @update:member="updateMember"
             />
             <q-btn

@@ -44,18 +44,8 @@ async function confirmEmail() {
   loading.value = true
   error.value = false
   try {
+    // Social gets the new email at the next login (see syncEmail in the store).
     const user = await new Auth().confirmEmail(route.query.token as string)
-    if (store.getters.myUser?.id === user.id) {
-      // The Social endpoint is an idempotent upsert, so this can update an
-      // existing user after confirming an email change.
-      await store.dispatch("users/create", {
-        resource: {
-          type: "users",
-          attributes: { email: user.email }
-        }
-      })
-    }
-
     if (store.getters.isLoggedIn) {
       await store.dispatch("logout")
     }

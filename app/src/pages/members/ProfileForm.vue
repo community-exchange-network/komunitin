@@ -51,9 +51,9 @@
           />
         </template>
       </q-input>
-      <template v-if="email !== undefined">
+      <template v-if="user">
         <q-input
-          :model-value="email"
+          :model-value="user.attributes.email"
           type="text"
           name="email"
           :label="$t('email')"
@@ -75,12 +75,15 @@
         >
           <div class="col-12 col-sm-grow">
             <change-email-btn
-              :model-value="email"
+              :user="user"
               class="full-width"
             />
           </div>
           <div class="col-12 col-sm-grow">
-            <change-password-btn class="full-width" />
+            <change-password-btn
+              :user="user"
+              class="full-width"
+            />
           </div>
         </div>
       </template>
@@ -166,11 +169,12 @@ import { computed, ref, watch } from "vue";
 import { watchDebounced } from "@vueuse/shared"
 import type { DeepPartial } from 'quasar'
 
-import type { Member, Group } from '../../store/model';
+import type { Member, Group, User } from '../../store/model';
 
 const props = defineProps<{
   member: Member & {group: Group}
-  email?: string
+  user?: User
+  // Show the buttons to request email and password changes for the user.
   changeCredentials: boolean
   debounce: number
 }>()

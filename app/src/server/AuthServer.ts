@@ -262,7 +262,7 @@ export default {
       }
       const accessToken = request.requestHeaders.Authorization?.split(" ")[1]
       const user = accessToken ? getMockAuthUser(accessToken) : undefined
-      newActionToken("emailChange", user?.id ?? schema.users.first().id, body.email);
+      newActionToken("emailChange", body.userId ?? user?.id ?? schema.users.first().id, body.email);
       return statusOk();
     });
 

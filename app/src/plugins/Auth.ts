@@ -159,8 +159,9 @@ export class Auth {
     await this.jsonRequest(config.AUTH_URL + "/change-password", { token, password })
   }
 
-  public async changeEmail(email: string, accessToken: string): Promise<void> {
-    await this.jsonRequest(config.AUTH_URL + "/change-email", { email }, accessToken)
+  /** Email a confirmation link to the new email of the given user (only superadmins can target others). */
+  public async changeEmail(userId: string, email: string, accessToken: string): Promise<void> {
+    await this.jsonRequest(config.AUTH_URL + "/change-email", { userId, email }, accessToken)
   }
 
   public async confirmEmail(token: string): Promise<ConfirmedAuthUser> {

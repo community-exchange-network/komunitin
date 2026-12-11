@@ -9,8 +9,8 @@
       <profile-form
         v-if="memberLoaded && member && memberUser"
         :member="member"
-        :email="email"
-        :change-credentials="isSelf"
+        :user="memberUser.user"
+        :change-credentials="isSelf || isSuperadmin"
         :debounce="500"
         @update:member="saveMember"
       />
@@ -27,6 +27,7 @@ import ProfileForm from "./ProfileForm.vue"
 import SaveChanges from "../../components/SaveChanges.vue"
 
 import { computed, ref } from "vue"
+import { useStore } from "vuex"
 import type { DeepPartial } from "quasar"
 
 import type { Member } from "../../store/model"
@@ -42,7 +43,10 @@ const { resource: member, update: updateMember, loaded: memberLoaded, isSelf } =
   () => props.memberCode
 )
 const { resource: memberUser } = useEditableMemberUser(member, isSelf)
-const email = computed(() => memberUser.value?.user.attributes.email)
+// Superadmins can request email and password changes on behalf of the user,
+// who still confirms them from their inbox. Assumes one user per member.
+const store = useStore()
+const isSuperadmin = computed<boolean>(() => store.getters.isSuperadmin)
 
 const actualCode = computed(() => member.value?.group.attributes.code)
 const actualMemberCode = computed(() => member.value?.attributes.code)

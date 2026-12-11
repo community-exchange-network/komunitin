@@ -235,6 +235,10 @@ paths:
     post:
       tags: [Email]
       summary: Request an email change confirmation
+      description: |
+        Emails a confirmation link to the new email. The email only changes once the link is used.
+        By default the change applies to the authenticated user. Set `userId` to request it for
+        another user; this requires an access token with the `superadmin` scope.
       operationId: postChangeEmail
       security:
         - bearerAuth: []
@@ -243,7 +247,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/EmailPayload'
+              $ref: '#/components/schemas/ChangeEmailPayload'
       responses:
         '200':
           description: Validation email queued.
@@ -252,13 +256,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/StatusResponse'
         '400':
-          description: Invalid request.
+          description: Invalid request or unknown target user.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/JsonApiErrors'
         '401':
           description: Missing or invalid token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonApiErrors'
+        '403':
+          description: Only the currently configured superadmin with the `superadmin` scope can target another user.
           content:
             application/json:
               schema:
@@ -539,6 +549,17 @@ components:
         email:
           type: string
           format: email
+    ChangeEmailPayload:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+        userId:
+          type: string
+          format: uuid
+          description: User to change the email for. Defaults to the authenticated user. Other users require the `superadmin` scope.
     TokenPayload:
       type: object
       required: [token]
