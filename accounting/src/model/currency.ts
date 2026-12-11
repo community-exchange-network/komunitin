@@ -18,10 +18,9 @@ export type CurrencySettings = {
    */
   defaultInitialCreditLimit: number
   /**
-   * The maximum balance that will have new accounts by default. Set
-   * to undefined for no limit.
+   * The maximum balance for new accounts, or false for no limit.
    */
-  defaultInitialMaximumBalance?: number | false
+  defaultInitialMaximumBalance: number | false
   /**
    * Users can make payments by default.
    */

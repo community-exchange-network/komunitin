@@ -36,7 +36,7 @@ const paymentToTransfer = (payment: Omit<Horizon.HorizonApi.PaymentOperationResp
 })
 
 // This is the actual value that the Stellar SDK sets for a trustline with undefined limit.
-const UNDEFINED_TRUSTLINE_LIMIT = Big('9223372036854775807').div(10**7)
+export const UNDEFINED_TRUSTLINE_LIMIT = Big('9223372036854775807').div(10**7)
 
 export class StellarCurrency implements LedgerCurrency {
   static GLOBAL_ASSET_CODE = "HOUR"
@@ -353,7 +353,7 @@ export class StellarCurrency implements LedgerCurrency {
     // Create missing currency accounts.
     const builder = this.ledger.sponsorTransactionBuilder()
     const signers = new Set<string>()
-    this.installCurrencyTransaction(builder, signers, existing)
+    this.installCurrencyTransaction(builder, existing, signers)
     if (!existing.has(this.data.externalIssuerPublicKey)) {
       this.installExternalIssuer(builder, signers)
     }
@@ -375,7 +375,7 @@ export class StellarCurrency implements LedgerCurrency {
       { key: keys.credit, trustline: true },
       { key: keys.admin, trustline: true },
       { key: keys.externalIssuer, trustline: false },
-      { key: keys.externalTrader, trustline: true }
+      { key: keys.externalTrader, trustline: Big(this.config.externalTraderMaximumBalance).gt(0) }
     ]
     const existing = new Set<string>()
     for (const { key, trustline } of accounts) {
@@ -394,7 +394,7 @@ export class StellarCurrency implements LedgerCurrency {
    * Only the local model is created.
    * @param keys 
    */
-  private installCurrencyTransaction(builder: TransactionBuilder, signers: Set<string>, existing = new Set<string>()) {
+  private installCurrencyTransaction(builder: TransactionBuilder, existing: Set<string>, signers: Set<string>) {
     if (!existing.has(this.data.issuerPublicKey)) {
       this.installIssuer(builder, signers)
     }
@@ -587,45 +587,29 @@ export class StellarCurrency implements LedgerCurrency {
   }
 
   /**
-   * Adds the necessary operations to t to create a new account with a trustline to this local currency 
-   * with limit config.maximumBalance. Note that this transaction will need to be signed by the sponsor, the new account,
-   * the issuer.
+   * Adds operations to create a sponsored account with a local trustline unless its limit is zero.
    * 
    * You may want to call {@link addCreditTransaction} to give some credit to the account.
    * 
    * @param t The transaction builder.
    * @param config Account parameters.
    */
-  private createAccountTransaction(t: TransactionBuilder, config: { publicKey: string, maximumBalance?: string, adminSigner?: string }, signers: Set<string>) {    const sponsorPublicKey = this.ledger.sponsorPublicKey.publicKey()
-    const asset = this.asset()
+  private createAccountTransaction(t: TransactionBuilder, config: { publicKey: string, maximumBalance?: string, adminSigner?: string }, signers: Set<string>) {
+    const sponsorPublicKey = this.ledger.sponsorPublicKey.publicKey()
 
     t.addOperation(Operation.beginSponsoringFutureReserves({
       source: sponsorPublicKey,
       sponsoredId: config.publicKey
     }))
-      // Create account
-      .addOperation(Operation.createAccount({
-        destination: config.publicKey,
-        startingBalance: "0"
-      }))
-      // Create trust line
-      .addOperation(Operation.changeTrust({
-        source: config.publicKey,
-        asset,
-        limit: config.maximumBalance
-      }))
-      // Aprove trust line
-      .addOperation(Operation.setTrustLineFlags({
-        source: this.data.issuerPublicKey,
-        asset,
-        trustor: config.publicKey,
-        flags: {
-          authorized: true,
-        }
-      }))
     signers.add(sponsorPublicKey)
-    signers.add(this.data.issuerPublicKey)
-    signers.add(config.publicKey)
+    t.addOperation(Operation.createAccount({
+      destination: config.publicKey,
+      startingBalance: "0"
+    }))
+    // Stellar represents a zero limit by removing the trustline.
+    if (config.maximumBalance === undefined || Big(config.maximumBalance).gt(0)) {
+      this.createTrustline(t, { source: config.publicKey, asset: this.asset(), limit: config.maximumBalance }, signers)
+    }
     // Add the admin as a signer, and set the account thresholds so that both the account key
     // and the admin key can sign payments, but only the admin can perform administrative 
     // operations such as change the signers or delete the account.
@@ -649,6 +633,26 @@ export class StellarCurrency implements LedgerCurrency {
     t.addOperation(Operation.endSponsoringFutureReserves({
       source: config.publicKey
     }))
+    signers.add(config.publicKey)
+  }
+
+  /** Create a trustline within a sponsored transaction and authorize it for the local currency. */
+  createTrustline(builder: TransactionBuilder, options: { source: string, asset: Asset, limit?: string }, signers: Set<string>) {
+    builder.addOperation(Operation.changeTrust(options))
+    signers.add(options.source)
+    if (options.asset.equals(this.asset())) {
+      builder.addOperation(Operation.setTrustLineFlags({
+        source: this.data.issuerPublicKey, trustor: options.source, asset: options.asset, flags: { authorized: true }
+      }))
+      signers.add(this.data.issuerPublicKey)
+    }
+  }
+
+  private async buildAccountTransaction(publicKey: string, maximumBalance?: string) {
+    const signers = new Set<string>()
+    const builder = this.ledger.transactionBuilder(await this.issuerAccount(), {}, signers)
+    this.createAccountTransaction(builder, { publicKey, maximumBalance, adminSigner: this.data.adminPublicKey }, signers)
+    return { builder, signers }
   }
 
   addCreditTransaction(t: TransactionBuilder, publicKey: string, credit: string, creditAccountBalance: string, signers: Set<string>) {
@@ -685,15 +689,7 @@ export class StellarCurrency implements LedgerCurrency {
     }
     // Create keypair.
     const account = keys.account ?? Keypair.random()
-    const issuerAccount = await this.issuerAccount()
-    const builder = this.ledger.transactionBuilder(issuerAccount)
-    const signers = new Set<string>()
-
-    this.createAccountTransaction(builder, {
-      publicKey: account.publicKey(),
-      maximumBalance: options.maximumBalance,
-      adminSigner: this.data.adminPublicKey
-    }, signers)
+    const { builder, signers } = await this.buildAccountTransaction(account.publicKey(), options.maximumBalance)
     const creditAccount = await this.creditAccount()
     this.addCreditTransaction(builder, account.publicKey(), options.initialCredit, creditAccount.balance(), signers)
 
@@ -837,15 +833,8 @@ export class StellarCurrency implements LedgerCurrency {
 
   async enableAccount(options: { balance: string; credit: string; maximumBalance?: string }, keys: { account: KeyPair; issuer: KeyPair; disabledAccountsPool: KeyPair; sponsor: KeyPair; }): Promise<void> {
     // (re-)create account.
-    const issuerAccount = await this.issuerAccount()
-    const builder = this.ledger.transactionBuilder(issuerAccount)
     const accountKey = keys.account.publicKey()
-    const signers = new Set<string>()
-    this.createAccountTransaction(builder, {
-      publicKey: accountKey,
-      adminSigner: this.data.adminPublicKey,
-      maximumBalance: options.maximumBalance
-    }, signers)
+    const { builder, signers } = await this.buildAccountTransaction(accountKey, options.maximumBalance)
 
     const requiredBalance = Big(options.balance)
     if (requiredBalance.gt(Big(0))) {
@@ -1161,26 +1150,19 @@ export class StellarCurrency implements LedgerCurrency {
      */
     const updateTrustline = (builder: TransactionBuilder, options: { asset: Asset, limit: string | undefined }, signers: Set<string>) => {
       const existingTrustline = findTrustline(options.asset)
+      const trader = this.data.externalTraderPublicKey
       if (existingTrustline === undefined) {
         builder.addOperation(Operation.beginSponsoringFutureReserves({
           source: this.ledger.sponsorPublicKey.publicKey(),
-          sponsoredId: this.data.externalTraderPublicKey
+          sponsoredId: trader
         }))
         signers.add(this.ledger.sponsorPublicKey.publicKey())
-      }
-      if (existingTrustline === undefined || !(options.limit === undefined ? UNDEFINED_TRUSTLINE_LIMIT : Big(options.limit)).eq(existingTrustline.limit)) {
-        logger.debug(`Updating trustline ${options.asset.code} from ${existingTrustline?.limit} to ${options.limit}`)
-        builder.addOperation(Operation.changeTrust({
-          source: this.data.externalTraderPublicKey,
-          asset: options.asset,
-          limit: options.limit
-        }))
-        signers.add(this.data.externalTraderPublicKey)
-      }
-      if (existingTrustline === undefined) {
-        builder.addOperation(Operation.endSponsoringFutureReserves({
-          source: this.data.externalTraderPublicKey
-        }))
+        this.createTrustline(builder, { source: trader, ...options }, signers)
+        builder.addOperation(Operation.endSponsoringFutureReserves({ source: trader }))
+      } else if (!Big(options.limit ?? UNDEFINED_TRUSTLINE_LIMIT).eq(existingTrustline.limit)) {
+        logger.debug(`Updating trustline ${options.asset.code} from ${existingTrustline.limit} to ${options.limit}`)
+        builder.addOperation(Operation.changeTrust({ source: trader, ...options }))
+        signers.add(trader)
       }
     }
 

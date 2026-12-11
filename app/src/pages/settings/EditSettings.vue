@@ -32,18 +32,20 @@
           />
         </div>  
         <account-settings-fields
-          v-if="accountLoaded && accountSettings && currency && defaultSettings"
+          v-if="account && accountSettings && defaultSettings"
           v-model:settings="accountSettings"
-          v-model:credit-limit="creditLimit"
-          v-model:maximum-balance="maximumBalance"
+          :credit-limit="account.attributes.creditLimit"
+          :maximum-balance="account.attributes.maximumBalance"
           :credit-limit-loading="creditLimitLoading"
           :maximum-balance-loading="maximumBalanceLoading"
     
           class="q-pt-md"
-          :currency="currency"
+          :currency="account.currency"
           :defaults="defaultSettings"
           :indeterminate-states="isAdmin"
           limits
+          @update:credit-limit="updateCreditLimit"
+          @update:maximum-balance="updateMaximumBalance"
         />
         <div 
           v-if="effectiveSettings && effectiveSettings.allowTagPayments"
@@ -219,8 +221,7 @@ watch(accountLoaded, loaded => {
   accountSettings.value = loaded ? account.value?.settings : undefined
 }, {immediate: true})
 
-const currency = computed(() => account.value?.currency)
-const currencySettings = computed(() => currency.value?.settings)
+const currencySettings = computed(() => account.value?.currency?.settings)
 
 const defaultSettings = computed(() => {
   if (currencySettings.value) {
@@ -312,35 +313,19 @@ const saveAccount = async (resource: DeepPartial<Account>, loading: Ref<boolean>
 }
 
 
-// Credit limit & maximum balance
-watch(account, () => {
-  if (account.value) {
-    creditLimit.value = account.value.attributes.creditLimit
-    maximumBalance.value = account.value.attributes.maximumBalance ? account.value?.attributes.maximumBalance : 0
+const creditLimitLoading = ref(false)
+const updateCreditLimit = (creditLimit: number) => {
+  if (creditLimit !== account.value?.attributes.creditLimit) {
+    return saveAccount({ attributes: { creditLimit } }, creditLimitLoading)
   }
-})
+}
 
-const creditLimit = ref<number>()
-const creditLimitLoading = ref<boolean>(false)
-
-watch(creditLimit, async () => {
-  if (account.value && creditLimit.value !== account.value.attributes.creditLimit) {
-    await saveAccount({attributes: {creditLimit: creditLimit.value}}, creditLimitLoading)
+const maximumBalanceLoading = ref(false)
+const updateMaximumBalance = (maximumBalance: number | false) => {
+  if (maximumBalance !== account.value?.attributes.maximumBalance) {
+    return saveAccount({ attributes: { maximumBalance } }, maximumBalanceLoading)
   }
-})
-
-const maximumBalance = ref<number>()
-const maximumBalanceLoading = ref<boolean>(false)
-
-watch(maximumBalance, async () => {
-  if (account.value && maximumBalance.value !== (account.value.attributes.maximumBalance ?? 0)) {
-    await saveAccount({
-      attributes: {
-        maximumBalance: maximumBalance.value == 0 ? false : maximumBalance.value
-      }
-    }, maximumBalanceLoading)
-  }
-})
+}
 
 
 // User and member-user settings

@@ -1,6 +1,7 @@
 import type { VueWrapper } from "@vue/test-utils"
 import { QBtn, QDialog, QInput, QItem, QSelect } from "quasar"
 import App from "@/App.vue"
+import InputUpdate from "@/components/InputUpdate.vue"
 import ToggleItem from "@/components/ToggleItem.vue"
 import NfcTagsList from "@/components/NfcTagsList.vue"
 import NfcTagInput from "@/components/NfcTagInput.vue"
@@ -68,6 +69,14 @@ describe("Member-user settings", () => {
       item => item.props("label") === i18n.global.t("acceptPaymentsAutomatically"),
     )
     expect(automaticPayments?.props("modelValue")).toBe(false)
+  })
+
+  it("clears the maximum balance when the admin enters zero", async () => {
+    const maximum = settingsPage().findAllComponents(InputUpdate)
+      .find(field => field.text().includes(i18n.global.t("maximumBalance")))!
+    await maximum.get("input").setValue("0")
+    await maximum.get("button").trigger("click")
+    await waitFor(() => wrapper.vm.$store.getters["accounts/current"].attributes.maximumBalance, false)
   })
 
   it("scans a new NFC tag and renames it without a second scan", async () => {

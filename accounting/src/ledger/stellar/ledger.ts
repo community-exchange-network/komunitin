@@ -195,8 +195,17 @@ export class StellarLedger implements Ledger {
    * avoid parallel transactions from the same account.
    * @returns 
    */
-  transactionBuilder(account: StellarAccount, options: { sequential?: boolean } = {}): StellarTransactionBuilder {
-    return this.stellarTransactionBuilder(account.getStellarAccount(), options)
+  transactionBuilder(account: StellarAccount, options: { sequential?: boolean } = {}, signers?: Set<string>): TransactionBuilder {
+    const source = account.getStellarAccount()
+    const pending = this.hasPendingTransaction(source.accountId())
+    if (pending && options.sequential) {
+      throw internalError("There is a concurrent transaction from this account. Please try again later.")
+    }
+    if (pending && this.channelAccounts?.length) {
+      return this.channelAccountStellarTransactionBuilder()
+    }
+    signers?.add(source.accountId())
+    return this.rawStellarTransactionBuilder(source)
   }
   sponsorTransactionBuilder(): StellarTransactionBuilder {
     if (this.sponsorAccount === undefined) {
@@ -219,18 +228,6 @@ export class StellarLedger implements Ledger {
     const builder = this.rawStellarTransactionBuilder(account) as StellarTransactionBuilder
     builder.channelAccountIndex = index
     return builder
-  }
-
-  private stellarTransactionBuilder(account: Horizon.AccountResponse, options: { sequential?: boolean } = {}) {
-    if (options.sequential && this.concurrentTransactions[account.accountId()] !== undefined) {
-      throw internalError("There is a concurrent transaction from this account. Please try again later.")
-    }
-    if (options.sequential || this.channelAccounts === undefined || this.channelAccounts.length === 0 || this.concurrentTransactions[account.accountId()] === undefined) {
-      return this.rawStellarTransactionBuilder(account)
-    } else {
-      // THere is a concurrent transaction from this account. Use a channel account for better throughput.
-      return this.channelAccountStellarTransactionBuilder()
-    }
   }
 
   private rawStellarTransactionBuilder(source: Horizon.AccountResponse) {

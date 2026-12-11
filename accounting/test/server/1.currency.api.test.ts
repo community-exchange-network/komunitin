@@ -78,6 +78,15 @@ describe('Currencies endpoints', async () => {
     const settings = response2.body.included.find((i: any) => i.type === "currency-settings")
     assert(isUuid(settings.id), "The settings id is not a valid UUID")
     assert.equal(settings.attributes.defaultInitialCreditLimit, 1000000)
+    assert.strictEqual(settings.attributes.defaultInitialMaximumBalance, false)
+  })
+
+  await it('applies an explicit zero maximum balance to new accounts', async () => {
+    await t.api.patch('/TES1/currency/settings', {
+      data: { attributes: { defaultInitialMaximumBalance: 0 } }
+    }, admin1)
+    const account = await t.api.post('/TES1/accounts', { data: {} }, admin1)
+    assert.strictEqual(account.body.data.attributes.maximumBalance, 0)
   })
 
   // Helper doing an authenticated post to /currencies, expecting a 400 error.
@@ -139,6 +148,7 @@ describe('Currencies endpoints', async () => {
   await it('repeated code', async () => badPost({code: "TES1"}))
   await it('incorrect code', async () => badPost({code: "EUR", rate: undefined}))
   await it('missing rate', async () => badPost({code: "ERRO", rate: undefined}))
+  await it('rejects a currency scale above seven', async () => badPost({code: "ERRO", scale: 8}))
   await it('incorrect div by zero rate', async () => badPost({code: "ERRO", rate: {n: 1, d: 0}}))
   await it('incorrect zero rate', async () => badPost({code: "ERRO", rate: {n: 0, d: 1}}))
   await it('incorrect negative rate', async () => badPost({code: "ERRO", rate: {n: -1, d: 1}}))
