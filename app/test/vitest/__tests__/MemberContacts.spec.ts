@@ -5,8 +5,10 @@ import { mountComponent, waitFor } from '../utils'
 
 describe('Member contact details', () => {
   let wrapper: VueWrapper
+  const input = (label: string) => wrapper.get<HTMLInputElement>(`input[aria-label="${label}"]:enabled`)
+  const contactList = () => wrapper.get('main [role="list"]').text()
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     seeds()
     const member = server.schema.db.members[0]
     server.schema.db.members.update(member.id, {
@@ -17,43 +19,55 @@ describe('Member contact details', () => {
       ]
     })
     wrapper = await mountComponent(App, { login: true, urlPath: `/groups/GRP0/members/${member.code}` })
-  })
-
-  afterAll(() => wrapper.unmount())
-
-  it('lets a member edit, add and clear contacts and see the result on their profile', async () => {
     await waitFor(() => wrapper.find('a[aria-label="Edit profile"]').exists())
     await wrapper.get('a[aria-label="Edit profile"]').trigger('click')
-    const input = (label: string) => wrapper.get<HTMLInputElement>(`input[aria-label="${label}"]`)
     await waitFor(() => wrapper.find('input[aria-label="Phone"]').exists())
+  })
+
+  afterEach(() => wrapper.unmount())
+
+  it('shows invalid contact details and keeps the saved email on the profile', async () => {
+    for (const [label, typo] of Object.entries({
+      Phone: '123-45O6',
+      Email: 'contact.example.com',
+      Telegram: '@two words',
+      WhatsApp: '+34 6O6',
+      Website: 'https://'
+    })) {
+      const field = wrapper.get(`label:has(input[aria-label="${label}"]:enabled)`)
+      const control = field.get('input')
+      control.element.focus()
+      await control.setValue(typo)
+      control.element.blur()
+      await waitFor(() => field.text().includes('Invalid value'))
+    }
+
+    await input('Telegram').setValue('@corrected')
+    await waitFor(() => wrapper.text().includes('All changes have been saved!'))
+    await wrapper.get('#back').trigger('click')
+    await waitFor(() => wrapper.text().includes('@corrected'))
+    expect(contactList()).toContain('contact@example.com')
+    expect(contactList()).not.toContain('contact.example.com')
+  })
+
+  it('lets a member edit, add and clear contacts and see the result on their profile', async () => {
     expect(input('Phone').element.value).toBe('+34 666 77 88 99')
     expect(input('Telegram').element.value).toBe('@example')
     expect(input('Website').element.value).toBe('')
     expect(input('WhatsApp').element.value).toBe('')
-    const contactEmail = () => wrapper.get<HTMLInputElement>('input[aria-label="Email"]:enabled')
     const loginEmail = () => wrapper.get<HTMLInputElement>('input[name="email"]:disabled').element.value
     const originalLoginEmail = loginEmail()
-    expect(contactEmail().element.value).toBe('contact@example.com')
-
-    const website = input('Website')
-    website.element.focus()
-    await website.setValue('https://')
-    website.element.blur()
-    await waitFor(() => wrapper.text().includes('Enter a website address'))
-    expect(website.element.value).toBe('https://')
-    expect(wrapper.text()).toContain('No changes so far.')
+    expect(input('Email').element.value).toBe('contact@example.com')
 
     await input('Telegram').setValue('@newhandle')
-    await contactEmail().setValue('updated@example.com')
-    await website.setValue('https://example.com')
-    await waitFor(() => !wrapper.text().includes('Enter a website address'))
+    await input('Email').setValue('updated@example.com')
+    await input('Website').setValue('https://example.com')
     const phone = wrapper.get('label:has(input[aria-label="Phone"])')
     await phone.get('[role="button"][aria-label="Clear"]').trigger('click')
     await waitFor(() => wrapper.text().includes('All changes have been saved!'))
 
     await wrapper.get('#back').trigger('click')
     await waitFor(() => wrapper.text().includes('https://example.com'))
-    const contactList = () => wrapper.get('main [role="list"]').text()
     expect(contactList()).toContain('@newhandle')
     expect(contactList()).toContain('updated@example.com')
     expect(contactList()).toContain('Email')

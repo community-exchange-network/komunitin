@@ -32,7 +32,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const { validate } = props.network
-const rule = (value: string | null) => !value || !validate || validate(value, t)
+const rule = (value: string | null) => !value || !validate || validate(value) || t('invalidValue')
 
 const text = ref(props.modelValue)
 watch(() => props.modelValue, value => { text.value = value })

@@ -1,4 +1,4 @@
-// Import all icons from assets/contacts
+import { email } from '@vuelidate/validators'
 import emailIcon from '../assets/contacts/email.svg'
 import facebookIcon from '../assets/contacts/facebook.svg'
 import phoneIcon from '../assets/contacts/phone.svg'
@@ -11,8 +11,9 @@ export interface SocialNetworkEntry {
   icon: string,
   // URL pattern for contact, undefined if not supported 
   contact?: string,
-  // Return true for a valid identifier or a translated error for the field.
-  validate?: (value: string, t: (key: string) => string) => true | string,
+  // Convert the displayed identifier to the format used in the contact link.
+  linkValue?: (value: string) => string,
+  validate?: (value: string) => boolean,
   // URL pattern for share, undefined if not supported
   share?: string,
   // The label key for the network (e.g. "email", "twitter", etc.)
@@ -25,16 +26,21 @@ export interface SocialNetworkEntry {
   rawParameters?: boolean
 }
 
+const compactPhone = (value: string) => value.replace(/[\s().-]/g, '')
+const whatsAppNumber = (value: string) => compactPhone(value).replace(/^(?:\+|00)/, '')
+
 const networks: { [key: string]: SocialNetworkEntry } = {
   phone: {
     icon: phoneIcon,
     contact: "tel:{name}",
+    validate: value => /^\+?\d+(?:(?:x|ext)\d+)?$/i.test(compactPhone(value)),
     label: "phone",
     translateLabel: true
   },
   email: {
     icon: emailIcon,
     contact: "mailto:{name}",
+    validate: value => email.$validator(value, null, null) === true,
     share: "mailto:?subject={title}&body={text}%0A{url}",
     label: "email",
     translateLabel: true
@@ -42,6 +48,8 @@ const networks: { [key: string]: SocialNetworkEntry } = {
   telegram: {
     icon: telegramIcon,
     contact: "https://t.me/{name}",
+    validate: value => /^@?[a-z0-9_]+$/i.test(value),
+    linkValue: value => value.replace(/^@/, ''),
     share: "https://t.me/share/url?url={url}&text={title}%0A{text}",
     label: "Telegram",
     idLabel: "username",
@@ -50,6 +58,8 @@ const networks: { [key: string]: SocialNetworkEntry } = {
   whatsapp: {
     icon: whatsappIcon,
     contact: "https://api.whatsapp.com/send?phone={name}",
+    validate: value => /^[1-9]\d*$/.test(whatsAppNumber(value)),
+    linkValue: whatsAppNumber,
     share: "https://api.whatsapp.com/send?text={title}%0A{text}%0A{url}",
     label: "WhatsApp",
     idLabel: "phone",
@@ -68,14 +78,13 @@ const networks: { [key: string]: SocialNetworkEntry } = {
   website: {
     icon: websiteIcon,
     contact: "{name}",
-    validate(value, t) {
+    validate(value) {
       try {
         const { protocol } = new URL(value.trim())
-        if (protocol === "https:" || protocol === "http:") return true
+        return protocol === "https:" || protocol === "http:"
       } catch {
-        // A partially typed URL is not yet parseable.
+        return false
       }
-      return t('invalidWebsite')
     },
     rawParameters: true,
     label: "website",
@@ -98,8 +107,9 @@ export function getShareUrl(networkKey: string, url: string, title: string, text
 export function getContactUrl(networkKey: string, name: string): string | null {
   const network = networks[networkKey];
   if (network && network.contact) {
+    const value = network.linkValue ? network.linkValue(name.trim()) : name.trim()
     return network.contact
-      .replace("{name}", network.rawParameters ? name : encodeURIComponent(name));
+      .replace("{name}", network.rawParameters ? value : encodeURIComponent(value));
   }
   return null;
 }

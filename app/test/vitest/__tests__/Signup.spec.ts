@@ -258,7 +258,7 @@ describe("Signup", () => {
     await wrapper.get('input[aria-label="Email"]:enabled').setValue('public@example.com')
     await setInput("Website", "ftp://example.com")
     await wrapper.get("button[type='submit']").trigger("click")
-    await waitFor(() => wrapper.text().includes("Enter a website address"))
+    await waitFor(() => wrapper.get('label:has(input[aria-label="Website"])').text().includes("Invalid value"))
     await setInput("Website", "http://example.com")
     // Save profile
     const fetchSpy = vi.spyOn(globalThis, "fetch")

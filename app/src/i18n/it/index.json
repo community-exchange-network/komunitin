@@ -224,7 +224,6 @@
   "emailConfirmed": "La tua email è stata confermata. Ora puoi accedere.",
   "emailConfirmationError": "Questo link di conferma non è valido o è scaduto.",
   "website": "Sito web",
-  "invalidWebsite": "Inserisci un indirizzo web che inizi con http:// o https://.",
   "retryIn": "Riprova fra {seconds} secondi...",
   "retryNow": "Riprova adesso",
   "noChanges": "Nessuna modifica effettuata.",
