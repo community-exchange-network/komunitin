@@ -12,7 +12,7 @@ export interface SocialNetworkEntry {
   // URL pattern for contact, undefined if not supported 
   contact?: string,
   // Convert the displayed identifier to the format used in the contact link.
-  linkValue?: (value: string) => string,
+  linkValue?: (value: string) => string | null,
   validate?: (value: string) => boolean,
   // URL pattern for share, undefined if not supported
   share?: string,
@@ -28,6 +28,15 @@ export interface SocialNetworkEntry {
 
 const compactPhone = (value: string) => value.replace(/[\s().-]/g, '')
 const whatsAppNumber = (value: string) => compactPhone(value).replace(/^(?:\+|00)/, '')
+
+function websiteHref(value: string) {
+  try {
+    const url = new URL(value.trim())
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null
+  } catch {
+    return null
+  }
+}
 
 const networks: { [key: string]: SocialNetworkEntry } = {
   phone: {
@@ -78,14 +87,8 @@ const networks: { [key: string]: SocialNetworkEntry } = {
   website: {
     icon: websiteIcon,
     contact: "{name}",
-    validate(value) {
-      try {
-        const { protocol } = new URL(value.trim())
-        return protocol === "https:" || protocol === "http:"
-      } catch {
-        return false
-      }
-    },
+    validate: value => websiteHref(value) !== null,
+    linkValue: websiteHref,
     rawParameters: true,
     label: "website",
     translateLabel: true,
@@ -108,8 +111,9 @@ export function getContactUrl(networkKey: string, name: string): string | null {
   const network = networks[networkKey];
   if (network && network.contact) {
     const value = network.linkValue ? network.linkValue(name.trim()) : name.trim()
-    return network.contact
-      .replace("{name}", network.rawParameters ? value : encodeURIComponent(value));
+    if (value !== null) {
+      return network.contact.replace("{name}", () => network.rawParameters ? value : encodeURIComponent(value))
+    }
   }
   return null;
 }
