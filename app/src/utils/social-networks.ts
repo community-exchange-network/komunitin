@@ -7,23 +7,12 @@ import twitterIcon from '../assets/contacts/twitter.svg'
 import websiteIcon from '../assets/contacts/website.svg'
 import whatsappIcon from '../assets/contacts/whatsapp.svg'
 
-const icons: { [key: string]: string } = {
-  email: emailIcon,
-  facebook: facebookIcon,
-  phone: phoneIcon,
-  telegram: telegramIcon,
-  twitter: twitterIcon,
-  website: websiteIcon,
-  whatsapp: whatsappIcon
-}
-
-export function getNetworkIcon(key: string): string {
-  return icons[key] || emailIcon // fallback
-}
-
-interface SocialNetworkEntry {
+export interface SocialNetworkEntry {
+  icon: string,
   // URL pattern for contact, undefined if not supported 
   contact?: string,
+  // Return true for a valid identifier or a translated error for the field.
+  validate?: (value: string, t: (key: string) => string) => true | string,
   // URL pattern for share, undefined if not supported
   share?: string,
   // The label key for the network (e.g. "email", "twitter", etc.)
@@ -38,17 +27,20 @@ interface SocialNetworkEntry {
 
 const networks: { [key: string]: SocialNetworkEntry } = {
   phone: {
+    icon: phoneIcon,
     contact: "tel:{name}",
     label: "phone",
     translateLabel: true
   },
   email: {
+    icon: emailIcon,
     contact: "mailto:{name}",
     share: "mailto:?subject={title}&body={text}%0A{url}",
     label: "email",
     translateLabel: true
   },
   telegram: {
+    icon: telegramIcon,
     contact: "https://t.me/{name}",
     share: "https://t.me/share/url?url={url}&text={title}%0A{text}",
     label: "Telegram",
@@ -56,6 +48,7 @@ const networks: { [key: string]: SocialNetworkEntry } = {
     translateIdLabel: true
   },
   whatsapp: {
+    icon: whatsappIcon,
     contact: "https://api.whatsapp.com/send?phone={name}",
     share: "https://api.whatsapp.com/send?text={title}%0A{text}%0A{url}",
     label: "WhatsApp",
@@ -63,15 +56,27 @@ const networks: { [key: string]: SocialNetworkEntry } = {
     translateIdLabel: true
   },
   twitter: {
+    icon: twitterIcon,
     share: "https://twitter.com/intent/tweet?url={url}&text={title}%0A{text}",
     label: "Twitter"
   },
   facebook: {
+    icon: facebookIcon,
     share: "https://www.facebook.com/sharer/sharer.php?u={url}&title={title}&description={text}",
     label: "Facebook"
   },
   website: {
+    icon: websiteIcon,
     contact: "{name}",
+    validate(value, t) {
+      try {
+        const { protocol } = new URL(value.trim())
+        if (protocol === "https:" || protocol === "http:") return true
+      } catch {
+        // A partially typed URL is not yet parseable.
+      }
+      return t('invalidWebsite')
+    },
     rawParameters: true,
     label: "website",
     translateLabel: true,
@@ -103,15 +108,16 @@ export function getNetwork(key: string): SocialNetworkEntry | null {
   return networks[key] || null;
 }
 
-export const getNetworks = (keys: string[]): Record<string, SocialNetworkEntry> => {
-  return keys.reduce((acc, key) => {
-    acc[key] = networks[key];
-    return acc;
-  }, {} as Record<string, SocialNetworkEntry>);
+export function getNetworkIcon(key: string): string {
+  return networks[key]?.icon ?? emailIcon
 }
 
+export const contactNetworks = Object.fromEntries(
+  Object.entries(networks).filter(([, network]) => network.contact)
+)
+
 export function getContactNetworkKeys(): string[] {
-  return Object.keys(networks).filter(key => networks[key].contact !== undefined);
+  return Object.keys(contactNetworks)
 }
 export function getShareNetworkKeys(): string[] {
   return Object.keys(networks).filter(key => networks[key].share !== undefined);

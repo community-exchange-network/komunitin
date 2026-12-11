@@ -8,7 +8,7 @@ import App from "../../../src/App.vue";
 import Avatar from "../../../src/components/Avatar.vue";
 import AvatarField from "../../../src/components/AvatarField.vue";
 import GroupCard from "../../../src/components/GroupCard.vue";
-import { QBtn, QFabAction, QInput, QItem, QSelect } from "quasar";
+import { QBtn, QFabAction, QItem, QSelect } from "quasar";
 import CreateTransactionBtn from "@/components/CreateTransactionBtn.vue";
 import CountryChooser from "@/components/CountryChooser.vue";
 import LocationPicker from "@/components/LocationPicker.vue";
@@ -109,10 +109,7 @@ describe("Signup", () => {
   };
 
   const setInput = async (label: string, value: string) => {
-    const field = wrapper.findAllComponents(QInput).find(input => input.props("label") === label)
-    expect(field).toBeDefined()
-    const control = field?.find("input").exists() ? field.get("input") : field?.get("textarea")
-    await control?.setValue(value)
+    await wrapper.get(`input[aria-label="${label}"], textarea[aria-label="${label}"]`).setValue(value)
   }
 
   const fillGroupForm = async (name: string, code: string) => {
@@ -258,6 +255,11 @@ describe("Signup", () => {
     expect(select.get("input").element.value).toBe("Andorra");
 
     await setInput("Phone", "123-456-7890");
+    await wrapper.get('input[aria-label="Email"]:enabled').setValue('public@example.com')
+    await setInput("Website", "ftp://example.com")
+    await wrapper.get("button[type='submit']").trigger("click")
+    await waitFor(() => wrapper.text().includes("Enter a website address"))
+    await setInput("Website", "http://example.com")
     // Save profile
     const fetchSpy = vi.spyOn(globalThis, "fetch")
     try {
@@ -276,9 +278,6 @@ describe("Signup", () => {
       expect(profilePatchBody.data.type).toBe("members")
       expect(profilePatchBody.data.attributes.description).toBe("Profile updated just before saving.")
       expect(profilePatchBody.data.attributes.location).toBeNull()
-      expect(profilePatchBody.data.attributes.contacts).toEqual([
-        { type: "phone", value: "123-456-7890" }
-      ])
       expect(Object.keys(profilePatchBody.data.attributes)).toEqual([
         "name",
         "description",
@@ -319,6 +318,9 @@ describe("Signup", () => {
       "Back should open the pending member profile"
     )
     await waitFor(() => wrapper.find('h1').text(), wrapper.vm.$store.getters.myMember.attributes.name, "Pending member profile should load")
+    expect(wrapper.text()).toContain("123-456-7890")
+    expect(wrapper.text()).toContain("public@example.com")
+    expect(wrapper.text()).toContain("http://example.com")
     expect(wrapper.findComponent(Error404).exists()).toBe(false)
     await waitFor(
       () => wrapper.text().includes("Your account is pending approval."),

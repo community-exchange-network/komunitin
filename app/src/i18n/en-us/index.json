@@ -222,6 +222,7 @@
   "emailConfirmed": "Your email has been confirmed. You can now log in.",
   "emailConfirmationError": "This confirmation link is invalid or has expired.",
   "website": "Website",
+  "invalidWebsite": "Enter a website address starting with http:// or https://.",
   "retryIn": "Retry in {seconds} seconds...",
   "retryNow": "Retry now",
   "noChanges": "No changes so far.",

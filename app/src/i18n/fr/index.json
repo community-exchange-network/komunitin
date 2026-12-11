@@ -221,6 +221,7 @@
   "emailConfirmed": "Votre courriel a été confirmé. Vous pouvez maintenant vous connecter.",
   "emailConfirmationError": "Ce lien de confirmation est invalide ou a expiré.",
   "website": "Site web",
+  "invalidWebsite": "Saisissez une adresse web commençant par http:// ou https://.",
   "retryIn": "Réessayer dans {seconds} secondes...",
   "retryNow": "Réessayer maintenant",
   "noChanges": "Aucun changement pour l'instant.",

@@ -224,6 +224,7 @@
   "emailConfirmed": "S'ha confirmat el teu correu electrònic. Ja pots entrar.",
   "emailConfirmationError": "Aquest enllaç de confirmació no és vàlid o ha caducat.",
   "website": "Web",
+  "invalidWebsite": "Introdueix una adreça web que comenci per http:// o https://.",
   "retryIn": "Reintent d'aquí {seconds} segons...",
   "retryNow": "Torna-hi ara",
   "noChanges": "Sense canvis de moment.",
