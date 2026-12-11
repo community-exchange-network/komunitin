@@ -6,7 +6,7 @@ import { InputTrustline, Trustline, UpdateTrustline, recordToTrustline } from ".
 import TypedEmitter from "typed-emitter";
 import { CurrencyPublicService, CurrencyService, ServiceEvents } from ".";
 import { CreditCommonsController, CreditCommonsControllerImpl } from "../creditcommons/credit-commons-controller";
-import { LedgerCurrency, LedgerCurrencyConfig, LedgerCurrencyData, LedgerCurrencyState, LedgerTransfer } from "../ledger";
+import { LEDGER_SCALE, LedgerCurrency, LedgerCurrencyConfig, LedgerCurrencyData, LedgerCurrencyState, LedgerTransfer } from "../ledger/ledger";
 import {
   AccountStatus,
   CreateCurrency,
@@ -32,7 +32,7 @@ import { TransferControllerImpl } from "./transfer-controller";
 import { UserController } from "./user-controller";
 
 export function toStringAmount(currency: {scale: number}, amount: number) {
-  return Big(amount).div(Big(10).pow(currency.scale)).toFixed(7, Big.roundDown)
+  return Big(amount).div(Big(10).pow(currency.scale)).toFixed(LEDGER_SCALE, Big.roundDown)
 }
 
 export function toIntegerAmount(currency: {scale: number}, amount: string) {

@@ -1,15 +1,12 @@
 import { currencyData, type CurrencyControllerImpl } from '../controller/currency-controller'
 import type { BaseService } from '../controller'
 import type { StellarAccount } from '../ledger/stellar/account'
-import type { StellarCurrency } from '../ledger/stellar/currency'
+import { type StellarCurrency, UNDEFINED_TRUSTLINE_LIMIT } from '../ledger/stellar/currency'
 import type { StellarLedger } from '../ledger/stellar/ledger'
 import Big from 'big.js'
 import { exactAmount, ledgerNumber } from './amounts'
 import type { ResolvedBundle } from './bundle'
 import type { MigrationLogger } from './migration'
-
-// Stellar's default trustline limit is the largest signed 64-bit amount in seven-decimal units.
-const unlimitedTrustline = '922337203685.4775807'
 
 // Horizon always returns seven decimals, including zeros beyond the currency's scale.
 const integerBalance = (controller: CurrencyControllerImpl, amount: string) =>
@@ -41,7 +38,8 @@ const reconcileBalance = async (
     const sponsor = await controller.keys.sponsorKey()
     // Raise the trustline before funding; the final configured maximum is applied afterwards.
     if (Big(account.maximumBalance()).lt(targetAmount)) {
-      await account.updateMaximumBalance(targetAmount, {
+      await account.updateLimits({ maximumBalance: targetAmount }, {
+        issuer: await controller.keys.issuerKey(),
         account: accountKey,
         sponsor,
       })
@@ -94,12 +92,13 @@ export const reconcileAccounts = async (controller: CurrencyControllerImpl, bund
       account = await ledger.getAccount(record.keyId)
     }
     if (account) {
-      account.validate({ trustline: true, admin: currency.keys.admin })
+      account.validate({ trustline: maximum === undefined || Big(maximum).gt(0), admin: currency.keys.admin })
       await reconcileBalance(controller, account, record.keyId, target, log)
       await account.update()
       if (source.status === 'active') {
-        if (!Big(account.maximumBalance()).eq(maximum ?? unlimitedTrustline)) {
-          await account.updateMaximumBalance(maximum, {
+        if (!Big(account.maximumBalance()).eq(maximum ?? UNDEFINED_TRUSTLINE_LIMIT)) {
+          await account.updateLimits({ maximumBalance: maximum }, {
+            issuer: await controller.keys.issuerKey(),
             account: await controller.keys.retrieveKey(record.keyId),
             sponsor: await controller.keys.sponsorKey(),
           })

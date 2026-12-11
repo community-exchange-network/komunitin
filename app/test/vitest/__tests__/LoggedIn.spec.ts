@@ -53,7 +53,7 @@ describe("logged in", () => {
       const dialog = control.getComponent(QDialog)
       await waitFor(() => dialog.findComponent(QCard).exists(), true)
       const card = dialog.getComponent(QCard)
-      expect(card.text()).toContain("We will email you a link to choose a new password.")
+      expect(card.text()).toContain(`We will email a link to choose a new password to ${email}.`)
       expect(fetchSpy.mock.calls.some(([url]) => String(url).endsWith("/reset-password"))).toBe(false)
       expect(Notify.create).not.toHaveBeenCalled()
       const confirm = card.get("button[type='submit']")
@@ -62,7 +62,7 @@ describe("logged in", () => {
       await waitFor(() => vi.mocked(Notify.create).mock.calls.length, 1)
       await waitFor(() => dialog.props("modelValue"), false)
       expect(Notify.create).toHaveBeenCalledWith({
-        message: "We have sent you an email with a link to reset your password. Check your inbox and follow the instructions.",
+        message: `We have sent a link to choose a new password to ${email}.`,
         color: 'positive',
         icon: 'mail'
       })
@@ -176,8 +176,9 @@ describe("logged in", () => {
     }
   });
 
-  it("posts a confirmed email to the Social user", async () => {
+  it("updates the Social email at the first login after confirming it signed out", async () => {
     const userId = wrapper.vm.$store.getters.myUser.id
+    await wrapper.vm.$store.dispatch("logout")
     const response = await fetch(`${config.AUTH_URL}/action-token`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -198,7 +199,11 @@ describe("logged in", () => {
       "Email confirmation should succeed"
     );
     expect(wrapper.vm.$route.path).toBe("/login-mail")
-    expect(wrapper.vm.$store.getters.isLoggedIn).toBe(false)
-    expect(wrapper.vm.$store.getters["users/one"](userId).attributes.email).toBe("confirmed@example.com");
+    expect(wrapper.vm.$store.getters["users/one"](userId).attributes.email).not.toBe("confirmed@example.com")
+
+    await wrapper.get("input[type='email']").setValue(" Confirmed@Example.com")
+    await wrapper.get("input[type='password']").setValue("password")
+    await wrapper.get("button[type='submit']").trigger("click")
+    await waitFor(() => wrapper.vm.$store.getters.myUser?.attributes.email, "confirmed@example.com")
   });
 });

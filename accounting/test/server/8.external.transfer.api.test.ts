@@ -430,6 +430,18 @@ describe("External transfers", async () => {
 
   })
 
+  it("can fund an external trader after both its limits were zero", async () => {
+    const admin = userAuth("zero-trader-admin")
+    await t.createCurrency({ code: "ZERO", settings: {
+      externalTraderMaximumBalance: 0,
+      externalTraderCreditLimit: 0
+    } }, admin)
+    await t.api.patch('/ZERO/currency/settings', { data: { attributes: { externalTraderCreditLimit: 1000 } } }, admin)
+    const [trader] = (await t.api.get('/ZERO/accounts?filter[code]=ZEROEXTR', admin)).body.data
+    assert.equal(trader.attributes.creditLimit, 1000)
+    assert.equal(trader.attributes.maximumBalance, 0)
+  })
+
   it("can update external credit limit", async () => {
     // Check currency settings
     const currencySettings = (await t.api.get(`/TEST/currency/settings`, t.admin)).body.data.attributes

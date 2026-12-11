@@ -16,7 +16,7 @@
       :model-value="enableAcceptPaymentsAfter"
       :label="$t('enableAcceptPaymentsAfter2w')"
       :hint="$t('enableAcceptPaymentsAfter2wHint')"
-      :default-value="defaults?.acceptPaymentsAfter !== undefined"
+      :default-value="defaults && !!defaults.acceptPaymentsAfter"
       :toggle-indeterminate="indeterminateStates"
       @update:model-value="enableAcceptPaymentsAfter = $event"
     />
@@ -36,8 +36,9 @@
     </div>
     <input-update
       v-if="isAdmin && limits"
-      v-model="creditLimit"
+      :model-value="creditLimit ?? 0"
       :loading="creditLimitLoading"
+      @update:model-value="emit('update:creditLimit', Number($event))"
     >
       <template #default="{modelValue, updateModelValue}">
         <amount-input
@@ -54,8 +55,9 @@
     </input-update>
     <input-update
       v-if="isAdmin && limits"
-      v-model="maximumBalance"
+      :model-value="maximumBalance || 0"
       :loading="maximumBalanceLoading"
+      @update:model-value="emit('update:maximumBalance', Number($event) || false)"
     >
       <template #default="{modelValue, updateModelValue}">
         <amount-input
@@ -72,15 +74,17 @@
     </input-update>
     <toggle-item
       v-if="isAdmin"
-      v-model="enableOnPaymentCreditLimit"
+      :model-value="enableOnPaymentCreditLimit"
+      @update:model-value="toggleCreditOnTransfer"
       :label="$t('enableOnPaymentCreditLimit')"
       :hint="$t('enableOnPaymentCreditLimitHint')"
       :toggle-indeterminate="indeterminateStates"
-      :default-value="(defaults === undefined) ? undefined : (defaults.onPaymentCreditLimit !== undefined)"
+      :default-value="defaults && !!defaults.onPaymentCreditLimit"
     />
     <amount-input
       v-if="isAdmin"
-      v-model="onPaymentCreditLimitValue"
+      :model-value="onPaymentCreditLimitValue"
+      @update:model-value="updateCreditOnTransfer"
       :currency="currency"
       :label="$t('onPaymentCreditLimit')"
       standout
@@ -106,7 +110,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useStore } from 'vuex'
 import AmountInput from '@/components/AmountInput.vue'
 import InputUpdate from '@/components/InputUpdate.vue'
@@ -119,7 +123,7 @@ const props = defineProps<{
   defaults?: AccountSettings['attributes']
   creditLimit?: number
   creditLimitLoading?: boolean
-  maximumBalance?: number
+  maximumBalance?: number | false
   maximumBalanceLoading?: boolean
   indeterminateStates?: boolean
   limits?: boolean
@@ -127,27 +131,36 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:settings': [attributes: Partial<AccountSettings['attributes']>]
   'update:creditLimit': [value: number]
-  'update:maximumBalance': [value: number | undefined]
+  'update:maximumBalance': [value: number | false]
 }>()
 
 const store = useStore()
 const isAdmin = computed(() => store.getters.isAdmin || store.getters.isSuperadmin)
 
-const creditLimit = computed({
-  get: () => props.creditLimit ?? 0,
-  set: (value: number) => emit('update:creditLimit', value)
-})
-const maximumBalance = computed({
-  get: () => props.maximumBalance ?? 0,
-  set: (value: number | undefined) => emit('update:maximumBalance', value === 0 ? undefined : value)
-})
+// Numeric account overrides use zero to disable a rule. Community switches use false.
+const disabledRule = props.defaults ? 0 : false
 const enableAcceptPaymentsAfter = computed({
-  get: () => props.settings.acceptPaymentsAfter == null ? null : props.settings.acceptPaymentsAfter !== false,
-  set: (value: boolean | null) => emit('update:settings', { acceptPaymentsAfter: value === null ? null : value ? 14 * 24 * 60 * 60 : false })
+  get: () => props.settings.acceptPaymentsAfter == null ? null : !!props.settings.acceptPaymentsAfter,
+  set: (enabled: boolean | null) => emit('update:settings', {
+    acceptPaymentsAfter: enabled === null ? null : enabled ? 14 * 24 * 60 * 60 : disabledRule
+  })
 })
-const enableOnPaymentCreditLimit = ref(props.settings.onPaymentCreditLimit == null ? null : props.settings.onPaymentCreditLimit !== false)
-const onPaymentCreditLimitValue = ref(props.settings.onPaymentCreditLimit ?? props.defaults?.onPaymentCreditLimit ?? 0)
-watch([enableOnPaymentCreditLimit, onPaymentCreditLimitValue], ([enable, value]) => {
-  emit('update:settings', { onPaymentCreditLimit: enable ? value : undefined })
-})
+
+const limit = props.settings.onPaymentCreditLimit
+const enableOnPaymentCreditLimit = ref(limit == null ? null : !!limit)
+const onPaymentCreditLimitValue = ref(limit || props.defaults?.onPaymentCreditLimit || 0)
+const toggleCreditOnTransfer = (enabled: boolean | null) => {
+  enableOnPaymentCreditLimit.value = enabled
+  if (!enabled || onPaymentCreditLimitValue.value > 0) {
+    emit('update:settings', {
+      onPaymentCreditLimit: enabled === null ? null : enabled ? onPaymentCreditLimitValue.value : disabledRule
+    })
+  }
+}
+const updateCreditOnTransfer = (amount: number) => {
+  if (enableOnPaymentCreditLimit.value && amount >= 0 && amount !== onPaymentCreditLimitValue.value) {
+    onPaymentCreditLimitValue.value = amount
+    emit('update:settings', { onPaymentCreditLimit: amount })
+  }
+}
 </script>

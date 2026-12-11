@@ -325,7 +325,7 @@ export class TopupController extends AbstractCurrencyController implements Topup
     await this.currencyController.accounts.getFullAccount(settings.sourceAccountId)
 
     const userAccount = await this.currencyController.accounts.getFullAccount(topup.account.id)
-    if (userAccount.maximumBalance && (userAccount.balance + topup.receiveAmount > userAccount.maximumBalance)) {
+    if (userAccount.maximumBalance !== false && userAccount.balance + topup.receiveAmount > userAccount.maximumBalance) {
       throw forbidden("Topup would exceed account max balance")
     }
   }

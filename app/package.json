@@ -30,7 +30,7 @@
     "clamp-js": "^0.7.0",
     "core-js": "^3.8.3",
     "date-fns": "^4.1.0",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.0",
     "eslint-plugin-vue": "^10.5.0",
     "globals": "^16.4.0",
     "i18n-iso-countries": "^7.7.0",
@@ -49,7 +49,7 @@
     "vue-chartjs": "^5.3.2",
     "vue-eslint-parser": "^10.2.0",
     "vue-gtag": "^2.0.1",
-    "vue-i18n": "^11.4.14",
+    "vue-i18n": "^11.4.22",
     "vue-qrcode-reader": "^5.5.7",
     "vue-router": "^5.3.1",
     "vuex": "^4.1.0"

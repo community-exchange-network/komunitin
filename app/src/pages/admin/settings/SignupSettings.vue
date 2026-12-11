@@ -67,7 +67,7 @@
     />
     <amount-input
       v-model="defaultInitialMaximumBalance"
-      @update:model-value="saveCurrencySettings({ defaultInitialMaximumBalance })"
+      @update:model-value="saveCurrencySettings({ defaultInitialMaximumBalance: defaultInitialMaximumBalance || false })"
       :label="$t('maximumBalance')"
       :hint="$t('initialMaximumBalanceHint')"
       :currency="currency"
@@ -96,6 +96,6 @@ const updateTerms = (value: string | number | null) => {
   return saveGroupSettings({ terms: terms.value })
 }
 
-const defaultInitialCreditLimit = ref(currencySettings.value.attributes.defaultInitialCreditLimit ?? 0)
-const defaultInitialMaximumBalance = ref(currencySettings.value.attributes.defaultInitialMaximumBalance ?? 0)
+const defaultInitialCreditLimit = ref(currencySettings.value.attributes.defaultInitialCreditLimit)
+const defaultInitialMaximumBalance = ref(currencySettings.value.attributes.defaultInitialMaximumBalance || 0)
 </script>

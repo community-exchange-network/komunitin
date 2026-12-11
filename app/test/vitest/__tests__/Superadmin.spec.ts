@@ -6,6 +6,7 @@ import { mockToken } from "@/server/AuthServer"
 import store from "@/store"
 import { auth } from "@/store/me"
 import { mountComponent, waitFor } from "../utils"
+import ChangeEmailBtn from "@/pages/members/ChangeEmailBtn.vue"
 
 describe("Superadmin", () => {
   let wrapper: VueWrapper
@@ -27,5 +28,10 @@ describe("Superadmin", () => {
       () => wrapper.findAll(".transaction-amount").some(item => item.text() === "$22.09"),
       true
     )
+  })
+
+  it("shows the change email button on other member profiles", async () => {
+    await wrapper.vm.$router.push("/groups/GRP0/admin/members/EmilianoLemke57/profile")
+    await waitFor(() => wrapper.findComponent(ChangeEmailBtn).exists(), true)
   })
 })

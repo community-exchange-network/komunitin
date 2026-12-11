@@ -183,7 +183,9 @@
                             "example": 2
                           },
                           "scale": {
-                            "type": "number",
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 7,
                             "example": 4
                           },
                           "rate": {
@@ -315,7 +317,9 @@
                               "example": 2
                             },
                             "scale": {
-                              "type": "number",
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 7,
                               "example": 4
                             },
                             "rate": {
@@ -627,7 +631,9 @@
                                 "type": "number"
                               },
                               "scale": {
-                                "type": "number"
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 7
                               },
                               "rate": {
                                 "type": "object",
@@ -918,7 +924,9 @@
                               "example": 2
                             },
                             "scale": {
-                              "type": "number",
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 7,
                               "example": 4
                             },
                             "rate": {
@@ -1179,6 +1187,11 @@
                             "type": "string",
                             "example": "Testies2"
                           },
+                          "scale": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 7
+                          },
                           "settings": {
                             "type": "object",
                             "properties": {
@@ -1245,7 +1258,9 @@
                               "example": 2
                             },
                             "scale": {
-                              "type": "number",
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 7,
                               "example": 4
                             },
                             "rate": {
@@ -2122,6 +2137,12 @@
                   "data": {
                     "type": "object",
                     "properties": {
+                      "attributes": {
+                        "type": "object",
+                        "properties": {
+                          "maximumBalance": { "$ref": "#/components/schemas/AccountMaximumBalance" }
+                        }
+                      },
                       "relationships": {
                         "type": "object",
                         "properties": {
@@ -2214,6 +2235,7 @@
                               "type": "number",
                               "example": 1000
                             },
+                            "maximumBalance": { "$ref": "#/components/schemas/AccountMaximumBalance" },
                             "key": {
                               "type": "string",
                               "example": "GAZS432QN2JWTUJJEDPQM2ZTT2ZGTCAFJAYPBGIRJF5ZB3VMZPEIFGNH"
@@ -2454,6 +2476,7 @@
                               "creditLimit": {
                                 "type": "number"
                               },
+                              "maximumBalance": { "$ref": "#/components/schemas/AccountMaximumBalance" },
                               "key": {
                                 "type": "string"
                               },
@@ -2517,6 +2540,7 @@
                             "code": "TEST0001",
                             "balance": 0,
                             "creditLimit": 1000,
+                            "maximumBalance": false,
                             "key": "GAC43NE5IG2ACKONXRCTFXO4H2VWJ3WIRUOGDJGFZ7QSPZT65SV7VGAD",
                             "created": "2024-10-17T10:29:59.118Z",
                             "updated": "2024-10-17T10:30:00.195Z"
@@ -2783,6 +2807,7 @@
                               "type": "number",
                               "example": 1000
                             },
+                            "maximumBalance": { "$ref": "#/components/schemas/AccountMaximumBalance" },
                             "key": {
                               "type": "string",
                               "example": "GAC43NE5IG2ACKONXRCTFXO4H2VWJ3WIRUOGDJGFZ7QSPZT65SV7VGAD"
@@ -2987,7 +3012,8 @@
                           "creditLimit": {
                             "type": "number",
                             "example": 2000
-                          }
+                          },
+                          "maximumBalance": { "$ref": "#/components/schemas/AccountMaximumBalance" }
                         }
                       }
                     }
@@ -3032,6 +3058,7 @@
                               "type": "number",
                               "example": 2000
                             },
+                            "maximumBalance": { "$ref": "#/components/schemas/AccountMaximumBalance" },
                             "key": {
                               "type": "string",
                               "example": "GAL7IZMF3HNWQXTHI5QU3QIFOT7J5HPRRKZMWEI6PBOBNPFWTJX6LDM2"
@@ -3207,15 +3234,7 @@
                             "type": "string"
                           }
                         }
-                      },
-                      "example": [
-                        {
-                          "status": "500",
-                          "code": "NotImplemented",
-                          "title": "Not Implemented",
-                          "detail": "Updating maximum balance not implemented yet"
-                        }
-                      ]
+                      }
                     }
                   }
                 }
@@ -3517,6 +3536,23 @@
                           "allowTagPayments": {
                             "type": "boolean",
                             "example": true
+                          },
+                          "acceptPaymentsAfter": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Seconds before accepting a pending transfer. Zero disables automatic acceptance after a delay. Null restores the community default.",
+                            "nullable": true
+                          },
+                          "onPaymentCreditLimit": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Maximum credit limit reached through incoming transfers. Zero disables increases. Null restores the community default.",
+                            "nullable": true
+                          },
+                          "hideBalance": {
+                            "type": "boolean",
+                            "description": "Null restores the community default.",
+                            "nullable": true
                           }
                         }
                       }
@@ -8153,6 +8189,16 @@
     }
   ],
   "components": {
+    "schemas": {
+      "AccountMaximumBalance": {
+        "oneOf": [
+          { "type": "integer", "minimum": 0 },
+          { "type": "boolean", "enum": [false] }
+        ],
+        "description": "Maximum balance in scaled currency units. Zero caps the balance at zero. Use false for unlimited. Responses omit this field when the caller cannot view balance limits.",
+        "example": false
+      }
+    },
     "securitySchemes": {
       "authorization": {
         "name": "authorization",

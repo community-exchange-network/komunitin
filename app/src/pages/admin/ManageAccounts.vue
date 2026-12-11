@@ -254,7 +254,7 @@ store.dispatch('groups/load', {
 const currency = computed(() => store.getters['currencies/current'])
 const currencySettings = computed(() => currency.value?.settings)
 
-const formatAmount = (amount: number) => amount === undefined ? "" : formatCurrency(amount, currency.value)
+const formatAmount = (amount: number | false | undefined) => typeof amount === "number" ? formatCurrency(amount, currency.value) : ""
 
 // Load account requests.
 const pending = ref<(Member & {group: Group})[]>([])

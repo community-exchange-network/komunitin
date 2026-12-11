@@ -97,6 +97,8 @@ describe('Account settings', async () => {
       allowTagPayments: true,
       allowTagPaymentRequests: true,
       acceptPaymentsAutomatically: true,
+      acceptPaymentsAfter: 0,
+      onPaymentCreditLimit: 0,
       acceptPaymentsWhitelist: [],
       allowExternalPayments: false,
       allowExternalPaymentRequests: false,
@@ -115,5 +117,12 @@ describe('Account settings', async () => {
     const getResponse = await t.api.get(`/TEST/accounts/${t.account1.id}/settings`, t.admin)
     assert.equal(getResponse.status, 200)
     assert.deepEqual(getResponse.body.data.attributes, settings)
+
+    await t.api.patch(`/TEST/accounts/${t.account1.id}/settings`, {
+      data: { attributes: { acceptPaymentsAfter: null, onPaymentCreditLimit: null, hideBalance: null } }
+    }, t.admin)
+    const inherited = await t.api.get(`/TEST/accounts/${t.account1.id}/settings`, t.admin)
+    const { acceptPaymentsAfter, onPaymentCreditLimit, hideBalance, ...remaining } = settings
+    assert.deepEqual(inherited.body.data.attributes, remaining)
   })
 })

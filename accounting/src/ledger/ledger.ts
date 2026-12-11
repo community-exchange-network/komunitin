@@ -19,6 +19,9 @@ import TypedEmitter from "typed-emitter"
  */
 export type KeyPair = StellarKeyPair
 
+/** Number of decimal places in a Stellar ledger amount. */
+export const LEDGER_SCALE = 7
+
 /**
  * Configurable parameters for a Currency.
  * 
@@ -437,35 +440,18 @@ export interface LedgerAccount {
   update(): Promise<void>
 
   /**
-   * Update the balance in this account from the credit account.
-   * 
-   * The credit key is required when increasing the credit, while the account (or admin)
-   * key is required when reducing the credit.
-   * 
-   * When increasing the credit, the issuer key may be required as well if the credit
-   * account does not have enough balance.
-   * 
-   * @param newCredit The new credit amount.
-   * @param currentCredit The current credit amount as known by the caller (from the DB).
-   * @param keys The keys required to sign the transaction.
+   * Set the maximum ledger balance (including credit) and apply any credit change atomically.
+   * The credit key is required for a credit increase.
    */
-  updateCredit(data: {
-    newCredit: string, 
-    currentCredit: string
-  }, keys: {
+  updateLimits(data: { 
+    maximumBalance: string | undefined, 
+    creditChange?: string 
+  },keys: {
     sponsor: KeyPair,
-    credit?: KeyPair,
-    account?: KeyPair,
-    issuer?: KeyPair
-  }): Promise<string>
-
-  /**
-   * Update the maximum allowed balance for this account.
-   * 
-   * @param amount The new maximum balance, including credit.
-   * 
-  */
-  updateMaximumBalance(amount: string | undefined, keys: { account: KeyPair, sponsor: KeyPair }): Promise<void>
+    credit?: KeyPair
+    account: KeyPair,
+    issuer: KeyPair,
+  }): Promise<void>
 
   /**
    * Disable an active account. It wont be able to send or receive payments until it is 

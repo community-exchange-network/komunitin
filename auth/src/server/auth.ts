@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from 'express'
 import { config } from '../config'
-import { clientIds } from '../oidc/clients'
+import { clientIds, SUPERADMIN_SCOPE } from '../oidc/clients'
 import { verifySignedToken } from '../oidc/token-verifier'
 import { unauthorized } from '../utils/error'
 import prisma from '../utils/prisma'
@@ -11,6 +11,7 @@ export interface AuthenticatedRequest extends Request {
   user?: {
     id: string
     email?: string
+    isSuperadmin: boolean
   }
 }
 
@@ -55,6 +56,9 @@ export async function userAuth(req: AuthenticatedRequest, res: Response, next: N
     req.user = {
       id: user.id,
       email: user.email,
+      isSuperadmin: user.email === config.ADMIN_EMAIL
+        && typeof payload.scope === 'string'
+        && payload.scope.split(' ').includes(SUPERADMIN_SCOPE),
     }
     next()
   } catch (err) {

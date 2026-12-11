@@ -28,7 +28,7 @@ const props = defineProps<{
   defaults?: AccountSettings
   creditLimit?: number
   creditLimitLoading?: boolean
-  maximumBalance?: number
+  maximumBalance?: number | false
   maximumBalanceLoading?: boolean
   indeterminateStates?: boolean
   limits?: boolean
@@ -36,7 +36,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:settings': [settings: AccountSettings]
   'update:creditLimit': [value: number]
-  'update:maximumBalance': [value: number | undefined]
+  'update:maximumBalance': [value: number | false]
 }>()
 
 const updateSettings = (attributes: Partial<AccountSettings['attributes']>) => emit('update:settings', {

@@ -1,6 +1,7 @@
 import { StrKey } from '@stellar/stellar-sdk'
 import { parse } from 'csv-parse/sync'
 import { z } from 'zod'
+import { LEDGER_SCALE } from '../ledger/ledger'
 import { badRequest } from '../utils/error'
 import { exactAmount } from './amounts'
 import { CSV_HEADERS, type AccountingCsvFilename } from './format'
@@ -110,7 +111,8 @@ export const parseCurrencyCsv = (csv: string) => {
   if (rows.length !== 1) {
     throw badRequest('currency.csv must have exactly one row')
   }
-  const scaleResult = integer(12).safeParse(rows[0].scale)
+  const scale = integer(LEDGER_SCALE)
+  const scaleResult = scale.safeParse(rows[0].scale)
   if (!scaleResult.success) {
     throw badRequest('Invalid currency scale')
   }
@@ -124,7 +126,7 @@ export const parseCurrencyCsv = (csv: string) => {
     namePlural: optional(text),
     symbol: optional(text.refine(value => Array.from(value).length <= 3)),
     decimals: integer(8),
-    scale: integer(12),
+    scale,
     rateNumerator: integer(2147483647, 1),
     rateDenominator: integer(2147483647, 1),
     ...dates,

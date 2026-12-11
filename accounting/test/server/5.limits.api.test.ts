@@ -53,6 +53,18 @@ describe("Credit limit features", async () => {
 
   })
 
+  await it('disables and restores credit on payment for one account', async () => {
+    const path = `/TEST/accounts/${t.account0.id}`
+    await t.api.patch(`${path}/settings`, { data: { attributes: { onPaymentCreditLimit: 0 } } }, t.admin)
+    await t.payment(t.account1.id, t.account0.id, 100, "Credit disabled", "committed", t.user1)
+    await t.api.patch(`${path}/settings`, { data: { attributes: { onPaymentCreditLimit: null } } }, t.admin)
+    await t.payment(t.account1.id, t.account0.id, 100, "Credit inherited", "committed", t.user1)
+    await waitFor(async () => {
+      const account = await t.api.get(path, t.admin)
+      return account.body.data.attributes.creditLimit === 1100
+    }, "Only the second payment increases credit", 15000, 500)
+  })
+
   await it('disable on-payment credit limit', async () => {
     const response = await t.api.patch('/TEST/currency/settings', {
       data: {
@@ -83,7 +95,7 @@ describe("Credit limit features", async () => {
   })
 
 
-  await it('set tranfers to be updated after a tiny while', async () => {
+  await it('keeps a request pending until the account inherits the community acceptance delay', async () => {
     const res = await t.api.patch(`/TEST/currency/settings`, {	
       data: {	
         attributes: {	
@@ -92,13 +104,17 @@ describe("Credit limit features", async () => {
       }	
     }, t.admin)
     assert.equal(res.body.data.attributes.defaultAcceptPaymentsAfter, 1)
-    // payment request
+    const path = `/TEST/accounts/${t.account1.id}/settings`
+    await t.api.patch(path, { data: { attributes: { acceptPaymentsAfter: 0 } } }, t.admin)
     const transfer = await t.payment(t.account1.id, t.account2.id, 100, "Use credit", "committed", t.user2)
     assert.equal(transfer.attributes.state, "pending")
-    // wait 1 second and run cron
+    const controller = t.app.komunitin.service as BaseControllerImpl
     await sleep(1000)
-    await (t.app.komunitin.service as BaseControllerImpl).cron()
-    // check transfer has been committed.
+    await controller.cron()
+    const pending = await t.api.get(`/TEST/transfers/${transfer.id}`, t.user2)
+    assert.equal(pending.body.data.attributes.state, 'pending')
+    await t.api.patch(path, { data: { attributes: { acceptPaymentsAfter: null } } }, t.admin)
+    await controller.cron()
     const updated = await t.api.get(`/TEST/transfers/${transfer.id}`, t.user2)
     assert.equal(updated.body.data.attributes.state, "committed")
   })

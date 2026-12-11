@@ -1,4 +1,4 @@
-import type { Account as AccountRecord, AccountTag as AccountTagRecord, Prisma, AccountKind as PrismaAccountKind, User as UserRecord } from '../generated/prisma/client'
+import type { Account as AccountRecord, AccountTag as AccountTagRecord, AccountKind as PrismaAccountKind, User as UserRecord } from '../generated/prisma/client'
 import { Optional, WithRequired } from '../utils/types'
 import { Currency } from './currency'
 import { User } from './user'
@@ -33,7 +33,7 @@ export interface FullAccount {
 
   balance: number,
   creditLimit: number,
-  maximumBalance?: number | false,
+  maximumBalance: number | false,
 
   users?: User[]
   currency: Currency
@@ -141,27 +141,15 @@ export type AccountSettings = {
 export type InputAccount = Partial<Pick<FullAccount, "id" | "code" | "status" | "creditLimit" | "maximumBalance" | "users" | "kind">>
 export type UpdateAccount = WithRequired<InputAccount, "id">
 
-export function accountToRecord(account: UpdateAccount): Prisma.AccountUpdateInput {
-  const accountRecord: Prisma.AccountUpdateInput = {
-    id: account.id,
-    code: account.code,
-    creditLimit: account.creditLimit,
-    maximumBalance: account.maximumBalance ? account.maximumBalance : null,
-    kind: account.kind,
-  }
-
-  return accountRecord
-}
-
 type AccountRecordComplete = AccountRecord & {users?: {user: UserRecord}[], tags?: AccountTagRecord[]}
 
 export const recordToAccount = (record: AccountRecordComplete, currency: Currency): FullAccount => {
-  const users = record.users ? record.users.map(accountUser => ({id: accountUser.user.id})) : undefined;
-  const tags = record.tags ? record.tags.map(tag => ({
+  const users = record.users?.map(({ user }) => ({ id: user.id }))
+  const tags = record.tags?.map(tag => ({
     id: tag.id,
     name: tag.name,
     updated: tag.updated,
-  })) : undefined
+  }))
   return {
     id: record.id,
     status: record.status as AccountStatus,
@@ -171,7 +159,7 @@ export const recordToAccount = (record: AccountRecordComplete, currency: Currenc
     // Ledger cache
     balance: Number(record.balance),
     creditLimit: Number(record.creditLimit),
-    maximumBalance: record.maximumBalance ? Number(record.maximumBalance) : undefined,
+    maximumBalance: record.maximumBalance === null ? false : Number(record.maximumBalance),
     // Created and updated
     created: record.created,
     updated: record.updated,

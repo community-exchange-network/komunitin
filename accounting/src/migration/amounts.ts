@@ -1,7 +1,7 @@
+import { LEDGER_SCALE } from '../ledger/ledger'
 import { badRequest } from '../utils/error'
 
 const signed64BitLimit = 1n << 63n
-const stellarScale = 7
 
 /** Convert decimal CSV units to scaled integers without passing through floating point. */
 export const exactAmount = (value: string, scale: number) => {
@@ -37,10 +37,7 @@ export const ledgerNumber = (amount: string | bigint) => {
 /** Check that an absolute amount fits both the controller and Stellar's seven-decimal units. */
 export const validateLedgerAmount = (amount: bigint, scale: number) => {
   ledgerNumber(amount)
-  if (scale > stellarScale && amount % (10n ** BigInt(scale - stellarScale)) !== 0n) {
-    throw badRequest('Amount exceeds Stellar precision (7 decimals)')
-  }
-  if (scale < stellarScale && amount * 10n ** BigInt(stellarScale - scale) >= signed64BitLimit) {
+  if (amount * 10n ** BigInt(LEDGER_SCALE - scale) >= signed64BitLimit) {
     throw badRequest('Amount exceeds Stellar range')
   }
 }
