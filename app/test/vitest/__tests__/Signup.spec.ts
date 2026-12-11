@@ -8,7 +8,7 @@ import App from "../../../src/App.vue";
 import Avatar from "../../../src/components/Avatar.vue";
 import AvatarField from "../../../src/components/AvatarField.vue";
 import GroupCard from "../../../src/components/GroupCard.vue";
-import { QBtn, QDialog, QFabAction, QInput, QItem, QSelect } from "quasar";
+import { QBtn, QFabAction, QItem, QSelect } from "quasar";
 import CreateTransactionBtn from "@/components/CreateTransactionBtn.vue";
 import CountryChooser from "@/components/CountryChooser.vue";
 import LocationPicker from "@/components/LocationPicker.vue";
@@ -109,10 +109,7 @@ describe("Signup", () => {
   };
 
   const setInput = async (label: string, value: string) => {
-    const field = wrapper.findAllComponents(QInput).find(input => input.props("label") === label)
-    expect(field).toBeDefined()
-    const control = field?.find("input").exists() ? field.get("input") : field?.get("textarea")
-    await control?.setValue(value)
+    await wrapper.get(`input[aria-label="${label}"], textarea[aria-label="${label}"]`).setValue(value)
   }
 
   const fillGroupForm = async (name: string, code: string) => {
@@ -257,24 +254,12 @@ describe("Signup", () => {
     await flushPromises();
     expect(select.get("input").element.value).toBe("Andorra");
 
-    // Add contact
-    const addContactBtn = wrapper.findAll("button").find(b => b.text() === "Add contact");
-    expect(addContactBtn).toBeDefined();
-    await addContactBtn?.trigger("click");
-    await waitFor(() => wrapper.findComponent(QDialog).exists(), true, "Contact dialog should open");
-    const dialog = wrapper.getComponent(QDialog);
-    const type = dialog.getComponent(QSelect);
-    await type.trigger("click");
-    await waitFor(() => type.findAllComponents(QItem).length > 0, true, "Contact type dropdown should open");
-    const typeMenu = type.findAllComponents(QItem);
-    await typeMenu[0].trigger("click");
-    const input = dialog.getComponent(QInput);
-    expect(input.text()).toBe("Phone");
-    await input.get("input").setValue("123-456-7890");
-    const button = dialog.findAllComponents(QBtn).find(b => b.text() === "Add contact")
-    expect(button).toBeDefined();
-    await button?.trigger("click");
-    await flushPromises();
+    await setInput("Phone", "123-456-7890");
+    await wrapper.get('input[aria-label="Email"]:enabled').setValue('public@example.com')
+    await setInput("Website", "ftp://example.com")
+    await wrapper.get("button[type='submit']").trigger("click")
+    await waitFor(() => wrapper.get('label:has(input[aria-label="Website"])').text().includes("Invalid value"))
+    await setInput("Website", "http://example.com")
     // Save profile
     const fetchSpy = vi.spyOn(globalThis, "fetch")
     try {
@@ -333,6 +318,9 @@ describe("Signup", () => {
       "Back should open the pending member profile"
     )
     await waitFor(() => wrapper.find('h1').text(), wrapper.vm.$store.getters.myMember.attributes.name, "Pending member profile should load")
+    expect(wrapper.text()).toContain("123-456-7890")
+    expect(wrapper.text()).toContain("public@example.com")
+    expect(wrapper.text()).toContain("http://example.com")
     expect(wrapper.findComponent(Error404).exists()).toBe(false)
     await waitFor(
       () => wrapper.text().includes("Your account is pending approval."),
