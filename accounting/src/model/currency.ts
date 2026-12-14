@@ -57,12 +57,12 @@ export type CurrencySettings = {
     */
   defaultAllowTagPaymentRequests?: boolean;
   /**
-   * Number of seconds after which payments are accepted automatically
+   * Default delay in seconds. Zero lets accounts opt in, false disables delayed acceptance for everyone.
    */
   defaultAcceptPaymentsAfter?: number | false
   /**
-   * If set, the dynamic on-payment credit limit scheme will be activated. Then, the
-   * value of this field is the hard credit limit.
+   * Default ceiling for credit increases on incoming payments. Zero lets accounts opt in,
+   * false disables these increases for everyone.
    */
   defaultOnPaymentCreditLimit?: number | false
   /**

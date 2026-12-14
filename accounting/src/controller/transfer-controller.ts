@@ -502,9 +502,7 @@ export class TransferControllerImpl  extends AbstractCurrencyController implemen
 
     const records = await this.db().transfer.findMany({
       where,
-      orderBy: {
-        [params.sort.field]: params.sort.order
-      },
+      orderBy: [{ [params.sort.field]: params.sort.order }, { id: "asc" }],
       include: {
         ...include,
         // always include accounts.
@@ -537,9 +535,12 @@ export class TransferControllerImpl  extends AbstractCurrencyController implemen
    * Implements {@link CurrencyController.updateTransfer}
    */
   public async updateTransfer(ctx: Context, data: UpdateTransfer): Promise<FullTransfer> {
-    let transfer = await this.getFullTransfer(ctx, data.id)
+    const transfer = await this.getFullTransfer(ctx, data.id)
     await this.checkTransferAccess(ctx, transfer)
+    return this.updateLoadedTransfer(ctx, data, transfer)
+  }
 
+  private async updateLoadedTransfer(ctx: Context, data: UpdateTransfer, transfer: FullTransfer) {
     // If this is an external transfer, let the specialized controller handle it.
     if (this.externalTransfers.isExternalTransfer(transfer)) {
       return this.externalTransfers.updateExternalTransfer(ctx, data, transfer)
@@ -602,32 +603,46 @@ export class TransferControllerImpl  extends AbstractCurrencyController implemen
   }
 
   async acceptPendingTransfers(ctx: Context) {
-    const N_PENDING_TRANSFERS = 100
-    // Find the oldest N pending transfers (at most), if more than these are expired,
-    // do them the next cron run.
-    const transfers = await this.getFullTransfers(ctx, {
-      filters: {
-        state: "pending",
-      },
-      include: ["payer", "payee"],
-      sort: {field: "updated", order: "asc"},
-      pagination: {cursor: 0, size: N_PENDING_TRANSFERS}
-    })
-    const defaultAcceptPaymentsAfter = this.currency().settings.defaultAcceptPaymentsAfter
-    for (const transfer of transfers) {
-      const payerSettings = transfer.payer.settings
-      // Check if the transfer is in "pending" state for more than the configured time.
-      // Note that if the configured lapse is false or undefined, we don't count them.
-      const lapse = payerSettings.acceptPaymentsAfter ?? defaultAcceptPaymentsAfter
-      const expired = lapse && transfer.updated.getTime() + lapse*1000 < Date.now()
-      // Also do it if the account just changed their config to "acceptPaymentsAutomatically"
-      // or updated their whitelist.
-      const immediate = await this.submitPaymentRequestImmediately(transfer)
-      if (expired || immediate) {
-        // Submit this transfer as admin.
-        await this.updateTransferState(transfer, "committed", this.currency().admin)
+    // Select the whole batch before committing so pagination offsets stay stable.
+    const batch = await this.pendingTransfersToAccept(ctx, 100)
+    for (const transfer of batch) {
+      await this.updateLoadedTransfer(ctx, { id: transfer.id, state: "committed" }, transfer)
+    }
+  }
+
+  private async canAcceptPendingTransfer(transfer: FullTransfer, expired: boolean) {
+    // The payer may have changed automatic acceptance or their whitelist.
+    return expired || await this.submitPaymentRequestImmediately(transfer)
+  }
+
+  private async pendingTransfersToAccept(ctx: Context, limit: number) {
+    const defaultDelay = this.currency().settings.defaultAcceptPaymentsAfter
+    const batch: FullTransfer[] = []
+    let cursor = 0
+    let hasMore = true
+    while (hasMore && batch.length < limit) {
+      const transfers = await this.getFullTransfers(ctx, {
+        filters: { state: "pending" },
+        include: ["payer", "payee"],
+        sort: { field: "updated", order: "asc" },
+        pagination: { cursor, size: limit }
+      })
+      cursor += transfers.length
+      hasMore = transfers.length === limit
+
+      for (const transfer of transfers) {
+        const delay = transfer.payer.settings.acceptPaymentsAfter ?? defaultDelay
+        const expired = !!delay && transfer.updated.getTime() + delay * 1000 < Date.now()
+        const accept = this.externalTransfers.isExternalTransfer(transfer)
+          ? this.externalTransfers.canAcceptPendingTransfer(transfer, expired)
+          : await this.canAcceptPendingTransfer(transfer, expired)
+        if (accept) {
+          batch.push(transfer)
+          if (batch.length === limit) break
+        }
       }
     }
+    return batch
   }
 
   async createMultipleTransfers(ctx: Context, transfers: InputTransfer[]): Promise<FullTransfer[]> {

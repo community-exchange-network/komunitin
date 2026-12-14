@@ -1,5 +1,9 @@
 {
   "definitions": {
+    "CommunityPaymentRule": {
+      "minimum": 0,
+      "description": "False disables the rule for everyone. Zero makes it available only to accounts with a positive override. A positive integer enables it by default and sets the delay in seconds (defaultAcceptPaymentsAfter) or the credit ceiling in scaled currency units (defaultOnPaymentCreditLimit)."
+    },
     "AccountMaximumBalance": {
       "description": "A non-negative integer in scaled currency units, or false for unlimited. Zero caps the balance at zero. Responses omit this field when the caller cannot view balance limits.",
       "minimum": 0,
@@ -348,10 +352,8 @@
                               "type": "number",
                               "example": 1000
                             },
-                            "defaultAcceptPaymentsAfter": {
-                              "type": "number",
-                              "example": 1296000
-                            },
+                            "defaultAcceptPaymentsAfter": { "$ref": "#/definitions/CommunityPaymentRule" },
+                            "defaultOnPaymentCreditLimit": { "$ref": "#/definitions/CommunityPaymentRule" },
                             "defaultAllowPaymentRequests": {
                               "type": "boolean",
                               "example": true
@@ -644,9 +646,8 @@
                               "externalTraderCreditLimit": {
                                 "type": "number"
                               },
-                              "defaultAcceptPaymentsAfter": {
-                                "type": "number"
-                              },
+                              "defaultAcceptPaymentsAfter": { "$ref": "#/definitions/CommunityPaymentRule" },
+                              "defaultOnPaymentCreditLimit": { "$ref": "#/definitions/CommunityPaymentRule" },
                               "defaultAllowPaymentRequests": {
                                 "type": "boolean"
                               },
@@ -948,10 +949,8 @@
                               "type": "number",
                               "example": 1000
                             },
-                            "defaultAcceptPaymentsAfter": {
-                              "type": "number",
-                              "example": 1296000
-                            },
+                            "defaultAcceptPaymentsAfter": { "$ref": "#/definitions/CommunityPaymentRule" },
+                            "defaultOnPaymentCreditLimit": { "$ref": "#/definitions/CommunityPaymentRule" },
                             "defaultAllowPaymentRequests": {
                               "type": "boolean",
                               "example": true
@@ -1276,10 +1275,8 @@
                               "type": "number",
                               "example": 0
                             },
-                            "defaultAcceptPaymentsAfter": {
-                              "type": "number",
-                              "example": 1296000
-                            },
+                            "defaultAcceptPaymentsAfter": { "$ref": "#/definitions/CommunityPaymentRule" },
+                            "defaultOnPaymentCreditLimit": { "$ref": "#/definitions/CommunityPaymentRule" },
                             "defaultAllowPaymentRequests": {
                               "type": "boolean",
                               "example": true
@@ -1648,10 +1645,7 @@
                           "type": "number",
                           "example": 1000
                         },
-                        "defaultAcceptPaymentsAfter": {
-                          "type": "number",
-                          "example": 1209600
-                        },
+                        "defaultAcceptPaymentsAfter": { "$ref": "#/definitions/CommunityPaymentRule" },
                         "defaultAllowSimplePayments": {
                           "type": "boolean",
                           "example": true
@@ -1660,10 +1654,7 @@
                           "type": "boolean",
                           "example": true
                         },
-                        "defaultOnPaymentCreditLimit": {
-                          "type": "boolean",
-                          "example": false
-                        },
+                        "defaultOnPaymentCreditLimit": { "$ref": "#/definitions/CommunityPaymentRule" },
                         "enableCreditCommonsPayments": {
                           "type": "boolean",
                           "example": false
@@ -1773,10 +1764,8 @@
                     "attributes": {
                       "type": "object",
                       "properties": {
-                        "defaultOnPaymentCreditLimit": {
-                          "type": "number",
-                          "example": 1300
-                        }
+                        "defaultOnPaymentCreditLimit": { "$ref": "#/definitions/CommunityPaymentRule" },
+                        "defaultAcceptPaymentsAfter": { "$ref": "#/definitions/CommunityPaymentRule" }
                       }
                     }
                   }
@@ -1825,18 +1814,12 @@
                           "type": "number",
                           "example": 1000
                         },
-                        "defaultAcceptPaymentsAfter": {
-                          "type": "number",
-                          "example": 1209600
-                        },
+                        "defaultAcceptPaymentsAfter": { "$ref": "#/definitions/CommunityPaymentRule" },
                         "defaultAllowPaymentRequests": {
                           "type": "boolean",
                           "example": true
                         },
-                        "defaultOnPaymentCreditLimit": {
-                          "type": "number",
-                          "example": 1300
-                        },
+                        "defaultOnPaymentCreditLimit": { "$ref": "#/definitions/CommunityPaymentRule" },
                         "defaultAllowExternalPayments": {
                           "type": "boolean",
                           "example": true
@@ -3365,13 +3348,13 @@
                           "type": "integer",
                           "minimum": 0,
                           "x-nullable": true,
-                          "description": "Seconds before accepting a pending transfer. Zero disables automatic acceptance after a delay. Null restores the community default."
+                          "description": "Seconds before accepting a pending transfer. Zero disables automatic acceptance after a delay. Null restores the community default. A positive override takes effect only when the community rule is available."
                         },
                         "onPaymentCreditLimit": {
                           "type": "integer",
                           "minimum": 0,
                           "x-nullable": true,
-                          "description": "Maximum credit limit reached through incoming transfers. Zero disables increases. Null restores the community default."
+                          "description": "Maximum credit limit reached through incoming transfers. Zero disables increases. Null restores the community default. A positive override takes effect only when the community rule is available."
                         },
                         "hideBalance": {
                           "type": "boolean",
