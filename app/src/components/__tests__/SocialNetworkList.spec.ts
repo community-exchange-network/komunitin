@@ -78,6 +78,14 @@ describe("SocialNetworkList", () => {
     expect(share.text()).toContain("Twitter");
   });
 
+  it("opens the parsed website address when a slash is missing", async () => {
+    await contact.setProps({ contacts: [{ type: "website", value: "https:/example.org" }] })
+    const open = vi.spyOn(window, "open").mockReturnValue(null)
+    await contact.get('[role="button"]').trigger("click")
+    expect(open).toHaveBeenCalledWith("https://example.org/", "_blank", "noopener")
+    open.mockRestore()
+  })
+
   it("Share click", async () => {
     return checkClick(
       share,

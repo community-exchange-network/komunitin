@@ -73,10 +73,11 @@ function fakeMarkdown(paragraphs: number): string {
 function fakeContactName(type: string) {
   switch (type) {
     case "whatsapp":
+      return faker.phone.phoneNumber('+1 (###) ###-####');
     case "phone":
       return faker.phone.phoneNumberFormat();
     case "telegram":
-      return faker.internet.userName();
+      return faker.internet.userName().replace(/\W/g, '_');
     case "website":
       return faker.internet.url();
     default:
