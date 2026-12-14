@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw"
 import { after, before, describe, it } from "node:test"
 import request from "supertest"
 import { config } from "../../src/config"
+import { BaseControllerImpl } from "../../src/controller/base-controller"
 import { CurrencyControllerImpl } from "../../src/controller/currency-controller"
 import { createExternalToken } from "../../src/controller/external-jwt"
 import { EventName } from "../../src/controller/features/notificatons"
@@ -499,6 +500,34 @@ describe("External transfers", async () => {
       externalTraderCreditLimit: 1500
     } } }, t.admin, 200)
 
+  })
+
+  it('settles pending external requests on external approval or expiry', async () => {
+    const service = t.app.komunitin.service as BaseControllerImpl
+    const settings = (attributes: object) =>
+      t.api.patch(`/TEST/accounts/${t.account1.id}/settings`, { data: { attributes } }, t.admin)
+    await settings({ acceptPaymentsAutomatically: true, acceptExternalPaymentsAutomatically: false })
+    const requestPayment = () => externalTransfer(eCurrency, t.currency, t.account1, eAccount1, 20, "Cron approval", "committed", eUser1)
+    const state = async (id: string, code: string, auth: AuthInfo) =>
+      (await t.api.get(`/${code}/transfers/${id}`, auth)).body.data.attributes.state
+    const { id } = await requestPayment()
+    await service.cron()
+    assert.equal(await state(id, "TEST", t.user1), "pending")
+    assert.equal(await state(id, "EXTR", eUser1), "pending")
+
+    await settings({ acceptPaymentsAutomatically: false, acceptExternalPaymentsAutomatically: true })
+    await service.cron()
+    assert.equal(await state(id, "TEST", t.user1), "committed")
+    assert.equal(await state(id, "EXTR", eUser1), "committed")
+
+    await settings({ acceptPaymentsAutomatically: null, acceptExternalPaymentsAutomatically: false, acceptPaymentsAfter: 1 })
+    const delayed = await requestPayment()
+    assert.equal(delayed.attributes.state, "pending")
+    await waitFor(async () => {
+      await service.cron()
+      return await state(delayed.id, "EXTR", eUser1) === "committed"
+    }, "The payer's server should settle the expired request", 15000)
+    await settings({ acceptPaymentsAfter: null })
   })
 
   it('can update currency conversion rate', async () => {

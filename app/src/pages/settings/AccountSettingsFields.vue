@@ -140,7 +140,7 @@
       :model-value="enableAcceptPaymentsAfter"
       :label="$t('enableAcceptPaymentsAfter2w')"
       :hint="$t('enableAcceptPaymentsAfter2wHint')"
-      :default-value="def && !!def.acceptPaymentsAfter"
+      :default-value="isAccount ? !!def!.acceptPaymentsAfter : undefined"
       :toggle-indeterminate="props.indeterminateStates"
       @update:model-value="enableAcceptPaymentsAfter = $event"
     />
@@ -198,23 +198,21 @@
       </template>
     </input-update>
     <toggle-item
-      v-if="show('onPaymentCreditLimit')"
-      :model-value="enableOnPaymentCreditLimit"
-      @update:model-value="toggleCreditOnTransfer"
+      v-if="!isAccount && show('onPaymentCreditLimit')"
+      v-model="enableOnPaymentCreditLimit"
       :label="$t('enableOnPaymentCreditLimit')"
       :hint="$t('enableOnPaymentCreditLimitHint')"
-      :toggle-indeterminate="props.indeterminateStates"
-      :default-value="def && !!def.onPaymentCreditLimit"
     />
     <amount-input
-      v-if="show('onPaymentCreditLimit')"
+      v-if="show('onPaymentCreditLimit') && enableOnPaymentCreditLimit"
       :model-value="onPaymentCreditLimitValue"
-      @update:model-value="updateCreditOnTransfer"
+      @update:model-value="updateOnPaymentCreditLimit"
+      :nullable="isAccount"
+      :default-value="typeof def?.onPaymentCreditLimit === 'number' ? def.onPaymentCreditLimit : undefined"
       :currency="currency"
       :label="$t('onPaymentCreditLimit')"
       standout
       class="input-standout-light"
-      :disable="!enableOnPaymentCreditLimit"
     />
     <div 
       v-if="['hideBalance'].some(show)"
@@ -288,6 +286,9 @@ const limitsSettings = [
 
 const store = useStore()
 const isAdmin = computed(() => store.getters.isAdmin || store.getters.isSuperadmin)
+const def = computed(() => props.defaults?.attributes)
+// Only the account form receives community defaults.
+const isAccount = computed(() => !!def.value)
 
 const show = (key: string) => {
   if (limitsSettings.includes(key) && !props.limits) {
@@ -296,13 +297,16 @@ const show = (key: string) => {
   if (!isAdmin.value && !userEditableSettings.includes(key)) {
     return false
   }
+  if (isAccount.value && key === 'acceptPaymentsAfter') {
+    // A zero delay still allows an account to opt in. False disables it community-wide.
+    return typeof def.value?.acceptPaymentsAfter === 'number'
+  }
   return true
 }
 
 const settings = ref({ ...props.settings.attributes })
-const def = computed(() => props.defaults?.attributes)
 // Numeric account overrides use zero to disable a rule. Community switches use false.
-const disabledRule = props.defaults ? 0 : false
+const disabledRule = isAccount.value ? 0 : false
 
 const enableAcceptPaymentsAfter = computed({
   get: () => settings.value.acceptPaymentsAfter == null ? null : !!settings.value.acceptPaymentsAfter,
@@ -311,19 +315,23 @@ const enableAcceptPaymentsAfter = computed({
   }
 })
 
-const limit = settings.value.onPaymentCreditLimit
-const enableOnPaymentCreditLimit = ref(limit == null ? null : !!limit)
-const onPaymentCreditLimitValue = ref(limit || def.value?.onPaymentCreditLimit || 0)
-const toggleCreditOnTransfer = (enabled: boolean | null) => {
-  enableOnPaymentCreditLimit.value = enabled
-  if (!enabled || onPaymentCreditLimitValue.value > 0) {
-    settings.value.onPaymentCreditLimit = enabled === null ? null : enabled ? onPaymentCreditLimitValue.value : disabledRule
+// Keep the amount when the community rule is switched off and back on.
+const initialOnPaymentCreditLimitValue = typeof settings.value.onPaymentCreditLimit === 'number'
+  ? settings.value.onPaymentCreditLimit
+  : (isAccount.value ? null : 0)
+const onPaymentCreditLimitValue = ref(initialOnPaymentCreditLimitValue)
+
+const enableOnPaymentCreditLimit = computed({
+  // Depends always on the community value
+  get: () => typeof (def.value ?? settings.value).onPaymentCreditLimit === 'number',
+  set: (enabled: boolean) => {
+    settings.value.onPaymentCreditLimit = enabled ? onPaymentCreditLimitValue.value : false
   }
-}
-const updateCreditOnTransfer = (amount: number) => {
-  if (enableOnPaymentCreditLimit.value && amount >= 0 && amount !== onPaymentCreditLimitValue.value) {
+})
+const updateOnPaymentCreditLimit = (amount: number | null) => {
+  if (amount === null || amount >= 0) {
     onPaymentCreditLimitValue.value = amount
-    settings.value.onPaymentCreditLimit = amount
+    if (enableOnPaymentCreditLimit.value) settings.value.onPaymentCreditLimit = amount
   }
 }
 

@@ -1,12 +1,15 @@
 <template>
   <q-input 
-    v-model="amount"
+    :model-value="amount"
+    @update:model-value="updateAmount"
     name="amount"
     :label="$t('amountIn', {currency: currency.attributes.namePlural})"
     standout
     class="input-standout-light"
-    required
-    :rules="[v => !!v || $t('fieldRequired'), (value: string) => amountValid(value) || $t('ErrorInvalidAmount')]"
+    :required="!nullable"
+    :placeholder="formatAmount(defaultValue)"
+    :stack-label="defaultValue !== undefined"
+    :rules="[v => v ? amountValid(v) || $t('ErrorInvalidAmount') : nullable || $t('fieldRequired')]"
     @blur="format"
   >
     <template #append>
@@ -20,11 +23,13 @@ import { parseAmount } from "@/plugins/FormatCurrency"
 import type { Currency } from "@/store/model"
 
 const props = defineProps<{
-  modelValue: number|undefined,
+  modelValue: number | null | undefined,
+  nullable?: boolean,
+  defaultValue?: number,
   currency: Currency
 }>()
 const emit = defineEmits<{
-  (e: 'update:modelValue', value: number): void
+  (e: 'update:modelValue', value: number | null): void
 }>()
 
 const amountValid = (value: string) => {
@@ -33,19 +38,22 @@ const amountValid = (value: string) => {
 }
 // Not using FormatCurrency because FormatCurrency localizes the number but poarseAmount does not
 // recognizes localized numeric strings.
-const formatAmount = (value: number|undefined) => {
-  return value === undefined ? "" : 
+const formatAmount = (value: number | null | undefined) => {
+  return value == null ? "" :
     (value / 10 ** props.currency.attributes.scale).toFixed(props.currency.attributes.decimals)
 }
 
 const amount = ref<string>(formatAmount(props.modelValue))
 
-watch(amount, (value) => {
-  const numeric = parseAmount(value, props.currency)
-  if (numeric !== false) {
+const updateAmount = (value: string | number | null) => {
+  amount.value = String(value ?? '')
+  const numeric = parseAmount(amount.value, props.currency)
+  if (amount.value === '' && props.nullable) {
+    emit('update:modelValue', null)
+  } else if (numeric !== false) {
     emit('update:modelValue', numeric)
   }
-})
+}
 watch(() => props.modelValue, (value) => {
   // Only update the input if the value is really different (not just differently formatted)
   const current = parseAmount(amount.value, props.currency)
@@ -55,7 +63,10 @@ watch(() => props.modelValue, (value) => {
 })
 const format = () => {
   const numeric = parseAmount(amount.value, props.currency)
-  amount.value = formatAmount(numeric === false ? undefined : numeric)
+  const formatted = formatAmount(numeric === false ? undefined : numeric)
+  if (formatted !== amount.value) {
+    updateAmount(formatted)
+  }
 }
 
 </script>

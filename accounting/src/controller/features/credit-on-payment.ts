@@ -18,7 +18,7 @@ export const initUpdateCreditOnPayment = (controller: BaseService) => {
       const ctx = systemContext()
       const currency = await currencyController.getCurrency(ctx)
       // Check if the currency supports this feature.
-      if (!currency.settings.defaultOnPaymentCreditLimit) {
+      if (typeof currency.settings.defaultOnPaymentCreditLimit !== "number") {
         return
       }
       // Do the job.
