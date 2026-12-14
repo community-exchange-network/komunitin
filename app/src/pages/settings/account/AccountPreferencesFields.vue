@@ -12,7 +12,7 @@
       @update:model-value="emit('update:settings', { acceptPaymentsAutomatically: $event })"
     />
     <toggle-item
-      v-if="isAdmin"
+      v-if="isAdmin && (!defaults || typeof defaults.acceptPaymentsAfter === 'number')"
       :model-value="enableAcceptPaymentsAfter"
       :label="$t('enableAcceptPaymentsAfter2w')"
       :hint="$t('enableAcceptPaymentsAfter2wHint')"
@@ -73,23 +73,21 @@
       </template>
     </input-update>
     <toggle-item
-      v-if="isAdmin"
-      :model-value="enableOnPaymentCreditLimit"
-      @update:model-value="toggleCreditOnTransfer"
+      v-if="isAdmin && !defaults"
+      v-model="enableOnPaymentCreditLimit"
       :label="$t('enableOnPaymentCreditLimit')"
       :hint="$t('enableOnPaymentCreditLimitHint')"
-      :toggle-indeterminate="indeterminateStates"
-      :default-value="defaults && !!defaults.onPaymentCreditLimit"
     />
     <amount-input
-      v-if="isAdmin"
+      v-if="isAdmin && enableOnPaymentCreditLimit"
       :model-value="onPaymentCreditLimitValue"
-      @update:model-value="updateCreditOnTransfer"
+      @update:model-value="updateOnPaymentCreditLimit"
+      :nullable="!!defaults"
+      :default-value="typeof defaults?.onPaymentCreditLimit === 'number' ? defaults.onPaymentCreditLimit : undefined"
       :currency="currency"
       :label="$t('onPaymentCreditLimit')"
       standout
       class="input-standout-light"
-      :disable="!enableOnPaymentCreditLimit"
     />
     <div
       v-if="isAdmin"
@@ -146,21 +144,19 @@ const enableAcceptPaymentsAfter = computed({
   })
 })
 
+// Keep the amount when the community rule is switched off and back on.
 const limit = props.settings.onPaymentCreditLimit
-const enableOnPaymentCreditLimit = ref(limit == null ? null : !!limit)
-const onPaymentCreditLimitValue = ref(limit || props.defaults?.onPaymentCreditLimit || 0)
-const toggleCreditOnTransfer = (enabled: boolean | null) => {
-  enableOnPaymentCreditLimit.value = enabled
-  if (!enabled || onPaymentCreditLimitValue.value > 0) {
-    emit('update:settings', {
-      onPaymentCreditLimit: enabled === null ? null : enabled ? onPaymentCreditLimitValue.value : disabledRule
-    })
-  }
-}
-const updateCreditOnTransfer = (amount: number) => {
-  if (enableOnPaymentCreditLimit.value && amount >= 0 && amount !== onPaymentCreditLimitValue.value) {
+const onPaymentCreditLimitValue = ref(typeof limit === 'number' ? limit : (props.defaults ? null : 0))
+const enableOnPaymentCreditLimit = computed({
+  get: () => typeof (props.defaults ?? props.settings).onPaymentCreditLimit === 'number',
+  set: (enabled: boolean) => emit('update:settings', {
+    onPaymentCreditLimit: enabled ? onPaymentCreditLimitValue.value : false
+  })
+})
+const updateOnPaymentCreditLimit = (amount: number | null) => {
+  if (amount === null || amount >= 0) {
     onPaymentCreditLimitValue.value = amount
-    emit('update:settings', { onPaymentCreditLimit: amount })
+    if (enableOnPaymentCreditLimit.value) emit('update:settings', { onPaymentCreditLimit: amount })
   }
 }
 </script>

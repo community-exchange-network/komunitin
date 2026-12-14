@@ -71,8 +71,12 @@ export class ExternalTransferController extends AbstractCurrencyController {
   }
 
 
+  private externalPaymentsAllowed(payer: FullAccount) {
+    return payer.settings.allowExternalPayments ?? this.currency().settings.defaultAllowExternalPayments
+  }
+
   private checkExternalPaymentsAllowed(payer: FullAccount) {
-    if (!(payer.settings.allowExternalPayments ?? this.currency().settings.defaultAllowExternalPayments)) {
+    if (!this.externalPaymentsAllowed(payer)) {
       throw forbidden("Account is not allowed to make external payments")
     }
   }
@@ -419,9 +423,11 @@ export class ExternalTransferController extends AbstractCurrencyController {
     if (state === "committed") {
       // Cases for direct submission:
       // - Payment requested by the payer or the payer's admin.
+      // - Scheduled approval of a pending request by the system.
       // - Payment requested by the external payee but local payer configured to automatically accept it.
       if (
         (ctx.type === "user" && (userHasAccount(user, transfer.payer) || this.users().isAdmin(user)))
+        || (ctx.type === "system" && isUpdate)
         || (ctx.type === "external" && this.submitExternalPaymentRequestsImmediately(transfer))
       ) {
         await this.transfers().applyTransferState(transfer, "submitted")
@@ -515,8 +521,14 @@ export class ExternalTransferController extends AbstractCurrencyController {
   /**
    * Whether an external payment request can be automatically submitted without manual approval.
    */
-  private submitExternalPaymentRequestsImmediately(transfer: ExternalPayeeTransfer) {
+  private submitExternalPaymentRequestsImmediately(transfer: FullTransfer) {
     return transfer.payer.settings.acceptExternalPaymentsAutomatically ?? this.currency().settings.defaultAcceptExternalPaymentsAutomatically
+  }
+
+  /** Only the payer's server can approve a pending external request. */
+  canAcceptPendingTransfer(transfer: FullTransfer, expired: boolean) {
+    return !!transfer.externalPayee && this.externalPaymentsAllowed(transfer.payer)
+      && (expired || this.submitExternalPaymentRequestsImmediately(transfer))
   }
 
   private buildTransfersEndpoint(account: ExternalResource<Account>) {

@@ -1,5 +1,7 @@
 import type { VueWrapper } from '@vue/test-utils'
 import { Notify, QBtn, QDialog, QInput } from 'quasar'
+import store from '@/store'
+import ToggleItem from '@/components/ToggleItem.vue'
 import App from '@/App.vue'
 import InputUpdate from '@/components/InputUpdate.vue'
 import SaveChanges from '@/components/SaveChanges.vue'
@@ -245,6 +247,74 @@ describe('Community settings', () => {
     restore()
     await waitFor(() => statusBar.text().includes(wrapper.vm.$t('changesSaved')), true)
     await expectPatch(`${social}/settings`, { minOffers: 4 })
+  })
+
+  it('shows account controls for opt-in rules and hides community-disabled rules', async () => {
+    await openSection('account-rules')
+    const delay = wrapper.vm.$t('enableAcceptPaymentsAfter2w')
+    const credit = wrapper.vm.$t('enableOnPaymentCreditLimit')
+    const toggle = (label: string) => wrapper.findAllComponents(ToggleItem).find(field => field.props('label') === label)
+    const limit = () => wrapper.find(`input[aria-label="${wrapper.vm.$t('onPaymentCreditLimit')}"]`)
+    const saved = () => store.getters['currencies/find']({ code: 'GRP0' }).settings.attributes
+    if (saved().defaultAcceptPaymentsAfter === false) {
+      await getToggle(wrapper, delay).trigger('click')
+      await waitFor(() => !!saved().defaultAcceptPaymentsAfter)
+    }
+    await wrapper.vm.$router.push('/settings')
+    await waitFor(() => !!toggle(delay))
+    expect(limit().exists()).toBe(false)
+    expect(toggle(credit)).toBeUndefined()
+    const account = () => store.getters['accounts/current'].settings.attributes
+    for (const value of [14 * 24 * 60 * 60, 0, null]) {
+      await getToggle(wrapper, delay).trigger('click')
+      await waitFor(() => account().acceptPaymentsAfter === value)
+    }
+
+    await openSection('account-rules')
+    expect(limit().exists()).toBe(false)
+    await getToggle(wrapper, credit).trigger('click')
+    await waitFor(() => saved().defaultOnPaymentCreditLimit === 0)
+    await limit().trigger('focusin')
+    await limit().setValue('25.004')
+    await limit().trigger('focusout')
+    await waitFor(() => saved().defaultOnPaymentCreditLimit === 250000)
+    expect((limit().element as HTMLInputElement).value).toBe('25.00')
+    const savedLimit = saved().defaultOnPaymentCreditLimit
+    await getToggle(wrapper, credit).trigger('click')
+    await waitFor(() => saved().defaultOnPaymentCreditLimit === false)
+    expect(limit().exists()).toBe(false)
+    await getToggle(wrapper, credit).trigger('click')
+    await waitFor(() => saved().defaultOnPaymentCreditLimit === savedLimit)
+    expect(Number((limit().element as HTMLInputElement).value)).toBe(25)
+    await limit().setValue('0')
+    await getToggle(wrapper, delay).trigger('click')
+    await waitFor(() => saved().defaultOnPaymentCreditLimit === 0 && saved().defaultAcceptPaymentsAfter === false)
+
+    await wrapper.vm.$router.push('/settings')
+    await waitFor(() => limit().exists())
+    expect(toggle(credit)).toBeUndefined()
+    expect(toggle(delay)).toBeUndefined()
+    await limit().setValue('10')
+    await waitFor(() => account().onPaymentCreditLimit > 0)
+    for (const value of ['', 'invalid']) {
+      await limit().setValue('0')
+      await waitFor(() => account().onPaymentCreditLimit === 0)
+      await limit().trigger('focusin')
+      await limit().setValue(value)
+      await limit().trigger('focusout')
+      await waitFor(() => account().onPaymentCreditLimit === null)
+      expect((limit().element as HTMLInputElement).value).toBe('')
+    }
+    expect(limit().attributes('placeholder')).toMatch(/^0(\.0+)?$/)
+    expect(saved().defaultOnPaymentCreditLimit).toBe(0)
+
+    await openSection('account-rules')
+    await limit().setValue('25')
+    await waitFor(() => saved().defaultOnPaymentCreditLimit > 0)
+    await wrapper.vm.$router.push('/settings')
+    await waitFor(() => limit().exists() && !toggle(credit))
+    expect((limit().element as HTMLInputElement).value).toBe('')
+    expect(limit().attributes('placeholder')).toMatch(/^25(\.0+)?$/)
   })
 
   it('saves the currency symbol without sending the creation timestamp', async () => {

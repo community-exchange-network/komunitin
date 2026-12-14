@@ -67,7 +67,7 @@ model Group {
   // Computed in SQL migration as GENERATED ALWAYS ... STORED.
   location  Unsupported("geography(Point, 4326)")?
 
-  contacts Json? // Contact[]
+  contacts Json @default("[]") // Contact[]
 
   settings Json  @default("{}") // GroupSettings
   meta     Json? // GroupMeta

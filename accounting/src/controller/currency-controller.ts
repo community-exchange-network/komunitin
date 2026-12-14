@@ -317,7 +317,7 @@ export class CurrencyControllerImpl implements CurrencyService {
   }
 
   async cron(ctx: Context) {
-    if (this.model.settings.defaultAcceptPaymentsAfter) {
+    if (typeof this.model.settings.defaultAcceptPaymentsAfter === "number") {
       await this.transfers.acceptPendingTransfers(ctx)
     }
   }

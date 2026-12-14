@@ -94,6 +94,22 @@ describe("Credit limit features", async () => {
 
   })
 
+  await it('allows individual accounts to opt in to credit increases when the community default is zero', async () => {
+    const path = `/TEST/accounts/${t.account0.id}`
+    const credit = async () => (await t.api.get(path, t.admin)).body.data.attributes.creditLimit
+    const initial = await credit()
+    const setLimit = (onPaymentCreditLimit: number | null) =>
+      t.api.patch(`${path}/settings`, { data: { attributes: { onPaymentCreditLimit } } }, t.admin)
+
+    await setLimit(initial + 100)
+    await t.payment(t.account1.id, t.account0.id, 10, "Community rule off", "committed", t.user1)
+    await setLimit(null)
+    await t.api.patch('/TEST/currency/settings', { data: { attributes: { defaultOnPaymentCreditLimit: 0 } } }, t.admin)
+    await t.payment(t.account1.id, t.account0.id, 20, "Default off", "committed", t.user1)
+    await setLimit(initial + 100)
+    await t.payment(t.account1.id, t.account0.id, 30, "Opted in", "committed", t.user1)
+    await waitFor(async () => await credit() === initial + 30, "Only the opted-in transfer increases credit", 15000, 500)
+  })
 
   await it('keeps a request pending until the account inherits the community acceptance delay', async () => {
     const res = await t.api.patch(`/TEST/currency/settings`, {	
@@ -116,6 +132,40 @@ describe("Credit limit features", async () => {
     await t.api.patch(path, { data: { attributes: { acceptPaymentsAfter: null } } }, t.admin)
     await controller.cron()
     const updated = await t.api.get(`/TEST/transfers/${transfer.id}`, t.user2)
+    assert.equal(updated.body.data.attributes.state, "committed")
+  })
+
+  await it('allows individual accounts to opt in to delayed acceptance when the community default is zero', async () => {
+    const path = `/TEST/accounts/${t.account1.id}/settings`
+    const setDefault = (defaultAcceptPaymentsAfter: number | false) =>
+      t.api.patch('/TEST/currency/settings', { data: { attributes: { defaultAcceptPaymentsAfter } } }, t.admin)
+    const setDelay = (acceptPaymentsAfter: number | null) =>
+      t.api.patch(path, { data: { attributes: { acceptPaymentsAfter } } }, t.admin)
+    await setDefault(false)
+    await setDelay(1)
+    const transfer = await t.payment(t.account1.id, t.account2.id, 10, "Opt-in delay", "committed", t.user2)
+    const stateAfterCron = async () => {
+      await (t.app.komunitin.service as BaseControllerImpl).cron()
+      return (await t.api.get(`/TEST/transfers/${transfer.id}`, t.user2)).body.data.attributes.state
+    }
+    await sleep(1000)
+    assert.equal(await stateAfterCron(), 'pending')
+    await setDelay(null)
+    await setDefault(0)
+    assert.equal(await stateAfterCron(), 'pending')
+    await setDelay(1)
+    assert.equal(await stateAfterCron(), 'committed')
+  })
+
+  await it('rechecks the whitelist even when the payer has no acceptance delay', async () => {
+    await t.api.patch('/TEST/currency/settings', { data: { attributes: { defaultAcceptPaymentsAfter: 0 } } }, t.admin)
+    const transfer = await t.payment(t.account0.id, t.account2.id, 10, "New whitelist entry", "committed", t.user2)
+    assert.equal(transfer.attributes.state, "pending")
+    await t.api.patch(`/TEST/accounts/${t.account0.id}/settings`, {
+      data: { attributes: { acceptPaymentsWhitelist: [t.account1.id, t.account2.id] } }
+    }, t.admin)
+    await (t.app.komunitin.service as BaseControllerImpl).cron()
+    const updated = await t.api.get(`/TEST/transfers/${transfer.id}`, t.admin)
     assert.equal(updated.body.data.attributes.state, "committed")
   })
 
