@@ -205,27 +205,19 @@ const buildCollectionQueries = ({
   params,
   where
 }: CollectionQueryInput): { ids: Prisma.Sql; count: Prisma.Sql } => {
-  // sort
-  let orderBy = buildOrderBy(params.sort, columns, params.near, location)
-
   const clauses = [...(where ?? [])]
   const { search: query, ...filters } = params.filters
   clauses.push(...buildFilterWhere(filters, columns))
   clauses.push(...buildComparisonWhere(params.comparisons, columns))
 
-  // search
-  if (query && search) {
-    const trigramSearch = buildTrigramSearch(search, query)
-    if (trigramSearch) {
-      clauses.push(trigramSearch.where)
-      if (params.sort[0]?.isDefault) {
-        orderBy = trigramSearch.sort
-      }
-    }
+  const match = search && query ? buildTrigramSearch(search, query) : null
+  if (match) {
+    clauses.push(match.where)
   }
 
-  // Offset pagination requires a deterministic order when requested values tie.
-  orderBy = Prisma.sql`${orderBy}, ${columns.id} ASC`
+  const orderBy = params.sort[0]?.isDefault && match?.sort
+    ? match.sort
+    : buildOrderBy(params.sort, columns, params.near, location)
 
   const whereClause = clauses.length > 0
     ? Prisma.sql`WHERE ${sqlAnd(clauses)}`
@@ -241,7 +233,7 @@ const buildCollectionQueries = ({
       SELECT ${columns.id} AS "id"
       FROM ${from}
       ${whereClause}
-      ORDER BY ${orderBy}
+      ORDER BY ${orderBy}, ${columns.id} ASC
       OFFSET ${skip}
       LIMIT ${take}
     `,
