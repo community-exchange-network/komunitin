@@ -8,13 +8,15 @@ import NfcTagInput from "@/components/NfcTagInput.vue"
 import NfcTagScanner from "@/components/NfcTagScanner.vue"
 import { i18n } from "@/boot/i18n"
 import EditSettings from "@/pages/settings/EditSettings.vue"
-import AccountSettingsFields from "@/pages/settings/AccountSettingsFields.vue"
+import AccountSettingsFields from "@/pages/settings/account/AccountSettingsFields.vue"
 import server, { seeds } from "@/server"
 import {
   getMockPreferencePatchRequests,
   resetMockPreferencePatchRequests,
 } from "@/server/SocialServer"
-import { mountComponent, pauseRequests, waitFor } from "../utils"
+import { mountComponent, waitFor } from "../utils"
+import { getToggle } from "../utils/controls"
+import { pauseRequests } from "../utils/requests"
 
 describe("Member-user settings", () => {
   let wrapper: VueWrapper
@@ -65,10 +67,18 @@ describe("Member-user settings", () => {
       "Revalidated account settings should render",
     )
     const fields = settingsPage().getComponent(AccountSettingsFields)
-    const automaticPayments = fields.findAllComponents(ToggleItem).find(
-      item => item.props("label") === i18n.global.t("acceptPaymentsAutomatically"),
-    )
-    expect(automaticPayments?.props("modelValue")).toBe(false)
+    expect(getToggle(fields, i18n.global.t("acceptPaymentsAutomatically")).attributes("aria-checked")).toBe("false")
+  })
+
+  it("saves account permissions and preferences without replacing other settings", async () => {
+    const account = () => wrapper.vm.$store.getters.myAccount
+    const fields = settingsPage().getComponent(AccountSettingsFields)
+    await getToggle(fields, i18n.global.t('allowSimplePayments')).trigger('click')
+    await waitFor(() => account().settings.attributes.allowSimplePayments, true)
+    await getToggle(fields, i18n.global.t('hideBalance')).trigger('click')
+    await waitFor(() => account().settings.attributes.hideBalance, true)
+    expect(account().settings.attributes.allowSimplePayments).toBe(true)
+    expect(account().settings.attributes.acceptPaymentsAutomatically).toBe(false)
   })
 
   it("clears the maximum balance when the admin enters zero", async () => {

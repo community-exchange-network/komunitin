@@ -20,7 +20,7 @@
           <menu-drawer v-if="!isSuperadmin"/>
           <superadmin-menu-drawer v-else/>
         </q-drawer>
-        <router-view />
+        <router-view :key="pagePath" />
         <q-footer class="lt-md" v-if="myMember && isRootPage">
           <q-toolbar class="bg-surface text-primary">
             <q-tabs 
@@ -54,7 +54,7 @@ import MenuDrawer from "../components/MenuDrawer.vue";
 import { useStore } from "vuex";
 
 import { useI18n } from 'vue-i18n';
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { computed, defineAsyncComponent } from "vue"
 
 const store = useStore()
@@ -77,6 +77,11 @@ const groupCode = computed(() => myMember.value?.group.attributes.code)
 const SuperadminMenuDrawer = defineAsyncComponent(() => import("../pages/superadmin/MenuDrawer.vue"))
 
 const route = useRoute()
+const router = useRouter()
+const pagePath = computed(() => {
+  const pageRoot = route.matched.find(record => record.meta.pageRoot)
+  return pageRoot?.name ? router.resolve({ name: pageRoot.name, params: route.params }).path : route.path
+})
 const isRootPage = computed(() => route.meta.rootPage === true)
 
 </script>

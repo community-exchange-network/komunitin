@@ -1,5 +1,5 @@
 import type { VueWrapper } from '@vue/test-utils'
-import { QBtn, QFile } from 'quasar'
+import { QFile } from 'quasar'
 import App from '../../../src/App.vue'
 import { Auth } from '../../../src/plugins/Auth'
 import server, { seeds } from '../../../src/server'
@@ -7,6 +7,7 @@ import { mockToken } from '../../../src/server/AuthServer'
 import store from '../../../src/store'
 import { auth } from '../../../src/store/me'
 import { mountComponent, waitFor } from '../utils'
+import { getButton } from '../utils/controls'
 import { mockMigrations } from '../utils/migrations'
 
 describe('Migrations', () => {
@@ -28,7 +29,7 @@ describe('Migrations', () => {
     const bundle = new File(['demo'], 'community.zip', { type: 'application/zip' })
     wrapper.getComponent(QFile).vm.$emit('update:modelValue', bundle)
     await wrapper.vm.$nextTick()
-    await wrapper.findAllComponents(QBtn).find(button => button.props('label') === 'Import community').trigger('click')
+    await getButton(wrapper, 'Import community').trigger('click')
 
     await waitFor(() => wrapper.text().includes('Completed'), true)
     await waitFor(() => wrapper.text().includes('Community import completed'), true)

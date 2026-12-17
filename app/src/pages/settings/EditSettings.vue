@@ -7,7 +7,7 @@
   <q-page-container class="row justify-center">
     <q-page 
       padding 
-      class="q-py-lg q-px-md col-12 col-sm-8 col-md-6"
+      class="q-py-lg q-px-md col-12 col-sm-8"
     >
       <div class="q-pa-md bg-surface shadow-2 rounded-borders">
 
@@ -145,7 +145,7 @@
           </div>
         </div>
         <save-changes
-          ref="changes"
+          :state="changes"
           class="q-my-xl"
         />
       </div>
@@ -164,7 +164,7 @@ import SaveChanges from '../../components/SaveChanges.vue';
 import NfcTagsList from '../../components/NfcTagsList.vue';
 import NotificationsBanner from '@/components/NotificationsBanner.vue';
 import AccountHeader from '@/components/AccountHeader.vue';
-import AccountSettingsFields from './AccountSettingsFields.vue';
+import AccountSettingsFields from './account/AccountSettingsFields.vue';
 import DeleteMemberBtn from './DeleteMemberBtn.vue';
 import MemberStatusField from './MemberStatusField.vue';
 
@@ -176,6 +176,7 @@ import { useLocale } from "../../boot/i18n"
 import { watchDebounced } from "@vueuse/shared";
 import { currencySettingsToAccountSettingsAttributes, useEffectiveSettings } from '@/composables/accountSettings';
 import { useResource } from '@/composables/useResources';
+import { useSaveChanges } from '@/composables/useSaveChanges'
 import { useEditableMember, useEditableMemberUser } from '@/composables/editableMember';
 import { isEqual } from 'lodash-es';
 
@@ -226,7 +227,7 @@ const currencySettings = computed(() => account.value?.currency?.settings)
 const defaultSettings = computed(() => {
   if (currencySettings.value) {
     return {
-      attributes: currencySettingsToAccountSettingsAttributes(currencySettings.value)
+      attributes: currencySettingsToAccountSettingsAttributes(currencySettings.value.attributes)
     }
   } else {
     return undefined
@@ -242,7 +243,7 @@ const langOptions = computed(() => {
   return (Object.keys(langs) as LangName[]).map((lang: LangName) => ({label: langs[lang].label, value: lang}))
 })
 
-const changes = ref<typeof SaveChanges>()
+const changes = useSaveChanges()
 
 const saveAccountSettings = async (resource: DeepPartial<AccountSettings>) => {
   const fn = () => store.dispatch("account-settings/update", {
@@ -250,7 +251,7 @@ const saveAccountSettings = async (resource: DeepPartial<AccountSettings>) => {
     group: actualCode.value,
     resource
   })
-  await changes.value?.save(fn)
+  await changes.save(fn)
 }
 
 const saveUser = async (resource: DeepPartial<User>) => {
@@ -259,7 +260,7 @@ const saveUser = async (resource: DeepPartial<User>) => {
     group: actualCode.value,
     resource
   })
-  await changes.value?.save(fn)
+  await changes.save(fn)
 }
 
 const saveMemberUser = async (resource: DeepPartial<MemberUser>) => {
@@ -268,7 +269,7 @@ const saveMemberUser = async (resource: DeepPartial<MemberUser>) => {
     group: actualCode.value,
     resource
   })
-  await changes.value?.save(fn)
+  await changes.save(fn)
 }
 
 // Account settings
@@ -306,7 +307,7 @@ const saveAccount = async (resource: DeepPartial<Account>, loading: Ref<boolean>
   try {
     loading.value = true
     const fn = () => updateAccount(resource)
-    await changes.value?.save(fn)
+    await changes.save(fn)
   } finally {
     loading.value = false
   }

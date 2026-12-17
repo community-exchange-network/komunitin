@@ -1,5 +1,5 @@
 import type { VueWrapper } from '@vue/test-utils'
-import { QBtn, QCard, QDialog, QMenu } from 'quasar'
+import { QCard, QDialog, QMenu } from 'quasar'
 import App from '@/App.vue'
 import AccountHeader from '@/components/AccountHeader.vue'
 import SelectAccount from '@/components/SelectAccount.vue'
@@ -10,6 +10,7 @@ import { getMockMemberDeletionLink } from '@/server/AuthServer'
 import { failNextMockIdentityDeletion } from '@/server/SocialServer'
 import server, { seeds } from '@/server'
 import { mountComponent, waitFor } from '../utils'
+import { getButton } from '../utils/controls'
 
 // Mirage does not type registered model associations.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -36,7 +37,7 @@ describe('Member deletion', () => {
     expect(dialog.find("input[type='password']").exists()).toBe(false)
 
     const previousLink = getMockMemberDeletionLink()
-    await dialog.findAllComponents(QBtn).find(button => button.text() === 'Delete account').trigger('click')
+    await getButton(dialog, 'Delete account').trigger('click')
     await waitFor(() => getMockMemberDeletionLink() !== previousLink, true)
     const link = getMockMemberDeletionLink()
     expect(member.deleted).toBeFalsy()
@@ -45,8 +46,7 @@ describe('Member deletion', () => {
     await wrapper.vm.$store.dispatch('logout')
     await wrapper.vm.$router.push(link.replace(/token=.*/, 'token=invalid'))
     await waitFor(() => wrapper.findComponent(ConfirmMemberDeletion).exists(), true)
-    const confirm = () => wrapper.getComponent(ConfirmMemberDeletion).findAllComponents(QBtn)
-      .find(button => button.text() === 'Delete account')
+    const confirm = () => getButton(wrapper.getComponent(ConfirmMemberDeletion), 'Delete account')
     await confirm().trigger('click')
     await waitFor(() => wrapper.getComponent(ConfirmMemberDeletion).find('[role="alert"]').exists(), true)
     expect(member.deleted).toBeFalsy()
@@ -79,7 +79,7 @@ describe('Member deletion', () => {
     await button.trigger('click')
     const dialog = deletion.getComponent(QDialog)
     await waitFor(() => dialog.getComponent(QCard).isVisible(), true)
-    await dialog.findAllComponents(QBtn).find(button => button.text() === 'Delete').trigger('click')
+    await getButton(dialog, 'Delete').trigger('click')
     await waitFor(() => !!schema.members.find(member.id).deleted, true)
   })
 
@@ -111,7 +111,7 @@ describe('Member deletion', () => {
 
     const transfers = schema.transfers.all().length
     const previousLink = getMockMemberDeletionLink()
-    await dialog.findAllComponents(QBtn).find(button => button.text() === 'Delete account').trigger('click')
+    await getButton(dialog, 'Delete account').trigger('click')
     await waitFor(() => !!schema.members.find(member.id).deleted, true)
     expect(member.account.balance).toBe(0)
     expect(member.account.status).toBe('deleted')
