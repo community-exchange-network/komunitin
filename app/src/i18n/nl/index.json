@@ -9,7 +9,7 @@
   "openSystemForExchangeCommunities": "Open systeem voor uitwisselingsgroepen",
   "komunitinIs": "Komunitin is een open-source platform voor het beheren van gemeenschapsvaluta in uitwisselingsgroepen.",
   "newInKomunitin": "Nieuw bij Komunitin?",
-  "alreadyRegisteredToALocalGroup": "Al geregistreerd bij een lokale groep?",
+  "alreadyRegisteredToALocalGroup": "Al aangemeld bij een lokale groep?",
   "findGroupNearby": "Vind een groep in je buurt en begin met gemeenschapsvaluta",
   "useLocation": "Locatie gebruiken",
   "orSelectCountry": "of selecteer een land om de groep te vinden",
@@ -36,7 +36,7 @@
   "share": "Delen",
   "sorryNothingHere": "Sorry, er is hier niets...",
   "offer": "Aanbod",
-  "offers": "Aangeboden",
+  "offers": "Aanbod",
   "contact": "Contact",
   "needs": "Gevraagd",
   "need": "Vraag",
@@ -120,7 +120,7 @@
   "transactionRejected": "De transactie is afgewezen en wordt niet toegepast",
   "accept": "Accepteren",
   "reject": "Afwijzen",
-  "createNeed": "Vraag aanmaken",
+  "createNeed": "Vraag plaatsen",
   "enterNeedData": "Wat heb je nodig?",
   "needFormHelpText": "Vul de gegevens van je nieuwe vraag in.",
   "uploadImages": "Afbeeldingen toevoegen",
@@ -149,7 +149,7 @@
   "expired": "Verlopen",
   "hidden": "Verborgen",
   "draft": "Concept",
-  "createOffer": "Aanbod aanmaken",
+  "createOffer": "Aanbod plaatsen",
   "editOffer": "Aanbod bewerken",
   "enterOfferData": "Wat bied je aan?",
   "signupOffer": "Eerste aanbod {index} van {total}",
@@ -464,5 +464,6 @@
   "ErrorAccountIsNotYours": "Het opgegeven account is niet je huidige actieve account.",
   "ErrorInvalidAmount": "Ongeldige hoeveelheid. Vul een positief getal in.",
   "ErrorDescriptionRequired": "Een omschrijving van de overdracht is verplicht.",
-  "dateRange": "Date range"
+  "dateRange": "Date range",
+  "post": "Plaatsen"
 }
