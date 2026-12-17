@@ -2247,7 +2247,7 @@ components:
       name: filter[search]
       in: query
       required: false
-      description: Text search using trigram word similarity.
+      description: Search matches substrings regardless of case or accents. Queries of three or more characters include fuzzy matches and rank all results by word similarity unless an explicit sort is supplied.
       schema:
         type: string
     SortQuery:

@@ -149,6 +149,24 @@ describe('Categories endpoints', () => {
     assert.strictEqual(byMetaDescription.body.data[0].attributes.code, 'food')
   })
 
+  test('category search ranks substring and fuzzy matches by similarity unless sorted explicitly', async () => {
+    const tenantId = 'cats-substring'
+    await seedGroup({ tenantId })
+    await seedCategory({ tenantId, name: 'Bicycles' })
+    await seedCategory({ tenantId, name: 'Cycling' })
+
+    const names = async (sort?: string) => {
+      const res = await request(app)
+        .get(`/${tenantId}/categories`)
+        .query({ 'filter[search]': 'cycle', sort })
+        .expect(200)
+      return res.body.data.map((category: any) => category.attributes.name)
+    }
+
+    assert.deepStrictEqual(await names(), ['Cycling', 'Bicycles'])
+    assert.deepStrictEqual(await names('name'), ['Bicycles', 'Cycling'])
+  })
+
   test('GET /:code/categories enforces group-level access for non-public groups', async () => {
     await seedGroup({ tenantId: 'cats-group-access', status: 'active', access: 'group' })
     await seedCategory({ tenantId: 'cats-group-access', code: 'pub' })

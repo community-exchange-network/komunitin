@@ -1873,6 +1873,39 @@ describe('Members endpoints', () => {
     )
   })
 
+  test('member search finds the account by number or full code ahead of similar codes', async () => {
+    const tenantId = 'ABCD'
+    await seedGroup({ tenantId })
+    await seedMember({ tenantId, code: 'ABCD0041', accountId: 'other' })
+    const member = await seedMember({ tenantId, code: 'ABCD0042', accountId: 'target' })
+
+    for (const search of ['42', '0042', 'ABCD0042']) {
+      const res = await request(app)
+        .get('/ABCD/members?include=account&page[size]=1')
+        .query({ 'filter[search]': search })
+        .expect(200)
+
+      assert.strictEqual(res.body.data[0]?.relationships.account.data.id, member.accountId, search)
+    }
+  })
+
+  test('member search finds an accented name with or without the accent', async () => {
+    const tenantId = 'members-accents'
+    await seedGroup({ tenantId })
+    const member = await seedMember({ tenantId, name: 'Màrcia Serra' })
+    await seedMember({ tenantId, name: 'Anna Serra' })
+
+    for (const search of ['Màrcia', 'Marcia', 'àr']) {
+      const res = await request(app)
+        .get(`/${tenantId}/members`)
+        .query({ 'filter[search]': search })
+        .expect(200)
+
+      assert.strictEqual(res.body.data.length, 1, search)
+      assert.strictEqual(res.body.data[0].id, member.id, search)
+    }
+  })
+
   test('anonymous member search matches name and code but not hidden email', async () => {
     await seedGroup({ tenantId: 'members-search', status: 'active', access: 'public' })
     await seedMember({
