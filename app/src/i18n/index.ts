@@ -59,13 +59,21 @@ const langs = {
     loadDateFNS: async () => (await import("date-fns/locale/fr")).fr,
     loadCountries: async () => (await import("i18n-iso-countries/langs/fr.json")).default
   } as LocaleDefinition,
- "it": {
+  "it": {
     label: "Italiano",
     loadMessages: async () => (await import("@/i18n/it/index.json")).default,
     loadAdminMessages: async () => (await import("@/i18n/it/admin.json")).default,
     loadQuasar: async () => (await import("quasar/lang/it.js")).default,
     loadDateFNS: async () => (await import("date-fns/locale/it")).it,
     loadCountries: async () => (await import("i18n-iso-countries/langs/it.json")).default
+  } as LocaleDefinition,
+  "ja": {
+    label: "日本語",
+    loadMessages: async () => (await import("@/i18n/ja/index.json")).default,
+    loadAdminMessages: async () => (await import("@/i18n/ja/admin.json")).default,
+    loadQuasar: async () => (await import("quasar/lang/ja.js")).default,
+    loadDateFNS: async () => (await import("date-fns/locale/ja")).ja,
+    loadCountries: async () => (await import("i18n-iso-countries/langs/ja.json")).default
   } as LocaleDefinition,
 }
 
@@ -81,6 +89,9 @@ if (import.meta.env.FEAT_TOPUP === 'true') {
   }
   langs["fr"].features = {
     topup: async () => (await import("@/i18n/fr/topup.json")).default as never
+  }
+  langs["ja"].features = {
+    topup: async () => (await import("@/i18n/ja/topup.json")).default as never
   }
 }
 
