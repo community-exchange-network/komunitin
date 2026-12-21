@@ -2,7 +2,7 @@ import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert";
 import { http, HttpResponse } from "msw";
 import { createMember, createUser, db, getUserIdForMember } from "../../mocks/db";
-import { AUTH_URL } from "../../mocks/handlers";
+import { AUTH_URL, SOCIAL_URL } from "../../mocks/handlers"
 import { createEvent, setupNotificationsTest } from "./utils";
 
 const { put, email, server } = setupNotificationsTest({ useWorker: true });
@@ -19,7 +19,7 @@ describe('User emails', () => {
     email.reset();
   });
 
-  it('should send validation email', async () => {
+  it('uses the signup language for the validation email', async () => {
     const { user } = createUserAndMember('GRP1');
     const eventData = createEvent('ValidationEmailRequested', {
       code: 'GRP1',
@@ -28,7 +28,7 @@ describe('User emails', () => {
         user: user.id,
         email: user.attributes.email,
         purpose: 'emailVerification',
-        signup: { type: 'member', name: 'New Member', language: 'en', groupCode: 'GRP1' },
+        signup: { type: 'member', name: 'New Member', language: 'ja', groupCode: 'GRP1' },
       },
     });
 
@@ -40,11 +40,8 @@ describe('User emails', () => {
     // Sent to the correct user's email address
     assert.strictEqual(msg.to, user.attributes.email);
 
-    // Subject mentions the group name
-    assert.ok(
-      msg.subject.includes('Group GRP1'),
-      `Subject should contain group name. Got: "${msg.subject}"`
-    );
+    assert.equal(msg.subject, 'Group GRP1のメールアドレス確認')
+    assert.ok(msg.text.includes('メールアドレスを確認する'))
 
     // HTML contains the public email confirmation URL and purpose-bound token.
     const expectedUrl = '/confirm-email?token=mock-emailVerification-token';
@@ -54,8 +51,24 @@ describe('User emails', () => {
     assert.ok(msg.text?.includes(expectedUrl), 'Plain text should contain signup URL with token');
   });
 
-  it('should send reset password email', async () => {
+  it('uses the saved language for password resets without a group', async () => {
+    const { user } = createUserAndMember('GRP1')
+    user.attributes.language = 'ja-JP'
+    await put(createEvent('PasswordResetRequested', {
+      code: null,
+      user: user.id,
+      data: { user: user.id, email: user.attributes.email },
+    }))
+
+    const message = email.lastEmail()
+    assert.equal(message.to, user.attributes.email)
+    assert.ok(message.subject.includes('パスワードをリセット'))
+    assert.ok(message.text.includes('パスワードをリセット'))
+  })
+
+  it('still sends the reset email in English if the language is unavailable', async () => {
     const { user } = createUserAndMember('GRP1');
+    server!.use(http.get(`${SOCIAL_URL}/users/:id`, () => new HttpResponse(null, { status: 503 }), { once: true }))
     const eventData = createEvent('PasswordResetRequested', {
       code: 'GRP1',
       user: user.id,
