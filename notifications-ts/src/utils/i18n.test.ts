@@ -12,7 +12,6 @@ describe('i18n flavor overrides', () => {
 
     assert.equal(i18n.t('app_name'), 'Community Exchange System');
     assert.equal(i18n.t('emails.transfer_title'), 'Trade');
-    assert.equal(i18n.t('emails.transfer_title', { lng: 'ja-JP' }), '取引')
   })
 
   it('Komunitin flavor', async () => {
@@ -23,7 +22,6 @@ describe('i18n flavor overrides', () => {
 
     assert.equal(i18n.t('app_name'), 'Komunitin');
     assert.equal(i18n.t('emails.transfer_title'), 'Transfer');
-    assert.equal(i18n.t('emails.transfer_title', { lng: 'ja-JP' }), '送受信')
   })
 
   it('Non-existent flavor', async () => {

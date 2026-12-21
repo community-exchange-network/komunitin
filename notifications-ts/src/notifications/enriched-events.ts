@@ -101,7 +101,6 @@ export type EnrichedMemberHasNoPostsEvent = NotificationEvent & {
 
 export type EnrichedUserEvent = UserEvent & {
   token: string;
-  language: string;
   data: { email: string };
   // Populated for member deletion requests.
   member?: Member;

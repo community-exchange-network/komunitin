@@ -47,11 +47,6 @@ export const handlers = [
   }),
 
   // Social API
-  http.get(`${SOCIAL_URL}/users/:id`, ({ params }) => {
-    const user = db.users.find(user => user.id === params.id)
-    return user ? HttpResponse.json({ data: user }) : new HttpResponse(null, { status: 404 })
-  }),
-
   http.get(`${SOCIAL_URL}/:groupCode/member-users`, ({ params, request }) => {
     const groupCode = params.groupCode as string;
     createMembers(groupCode);

@@ -104,10 +104,13 @@ export const buildMemberHasExpiredPostsMessage = (
   }
 
   return {
-    // Japanese uses the same plural form for all counts, including one.
-    title: totalCount === 1
-      ? t('notifications.member_expired_posts_title_one', { type: typeLabel, time, range })
-      : t('notifications.member_expired_posts_title_other', { type: typeLabel, time, range, countMore: totalCount - 1 }),
+    title: t('notifications.member_expired_posts_title', { 
+      type: typeLabel, 
+      time,
+      range,
+      count: totalCount,
+      countMore: totalCount - 1,
+     }),
     body: t('notifications.member_expired_posts_body', {
       type: typeLower,
       excerpt,

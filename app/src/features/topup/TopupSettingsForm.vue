@@ -75,7 +75,7 @@
       standout
       class="input-standout-light"
       required
-      :rules="[(val: string) => /^\d+(\/\d+)?$/.test(val) || t('invalidValue')]"
+      :rules="[(val: string) => /^\d+(\/\d+)?$/.test(val) || t('topupRateInvalid')]"
       hide-bottom-space
     >
       <template #append>

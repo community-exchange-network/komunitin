@@ -59,7 +59,7 @@ const langs = {
     loadDateFNS: async () => (await import("date-fns/locale/fr")).fr,
     loadCountries: async () => (await import("i18n-iso-countries/langs/fr.json")).default
   } as LocaleDefinition,
-  "it": {
+ "it": {
     label: "Italiano",
     loadMessages: async () => (await import("@/i18n/it/index.json")).default,
     loadAdminMessages: async () => (await import("@/i18n/it/admin.json")).default,

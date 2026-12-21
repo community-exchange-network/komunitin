@@ -1,5 +1,5 @@
 import initI18n from "../../../utils/i18n";
-import type { AnyEnrichedEvent, EnrichedUserEvent } from "../../enriched-events"
+import { AnyEnrichedEvent } from "../../enriched-events";
 import { MessageContext } from "../../messages";
 import { Mailer } from "../../../clients/email/mailer";
 import { EmailTemplateContext } from "../../emails/types";
@@ -69,10 +69,13 @@ export const sendEmailToMandatoryRecipients = async <T extends AnyEnrichedEvent>
   buildContext: (event: T, ctx: MessageContext) => EmailTemplateContext | null,
 ) => handleEmailRecipients(event, recipients, templateName, buildContext, () => true);
 
-export const handleEmailAddressEvent = async <T extends EnrichedUserEvent>(
+export const handleEmailAddressEvent = async <T extends AnyEnrichedEvent>(
   event: T,
+  to: string,
+  locale: string | undefined,
+  templateName: string,
   buildContext: (event: T, ctx: MessageContext) => EmailTemplateContext | null) => {
-  await buildAndSendEmail(event, event.data.email, event.language, 'message', buildContext)
+  await buildAndSendEmail(event, to, locale ?? 'en', templateName, buildContext)
 }
 
 /**

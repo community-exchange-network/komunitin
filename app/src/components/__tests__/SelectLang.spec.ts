@@ -60,14 +60,6 @@ describe("SelectLang", () => {
     await chooseLanguage("ca", "Català");
   });
 
-  it("loads Japanese messages and dates from the language menu", async () => {
-    await chooseLanguage("ja", "日本語")
-    expect(wrapper.vm.$t("signUp")).toBe("新規登録")
-    const picker = mountDatePicker(new Date(2024, 0, 31))
-    expect(picker.get("input").element.value).toBe("2024/01/31")
-    picker.unmount()
-  })
-
   it("Date format should be different across languages", async () => {
     await setLocale("en-us");
     await waitFor(() => i18n.global.locale.value, "en-us", "Locale should be en-us");

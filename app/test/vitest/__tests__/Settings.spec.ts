@@ -126,15 +126,14 @@ describe("Member-user settings", () => {
     const language = settingsPage().findAllComponents(QSelect).find(
       select => select.props("label") === i18n.global.t("language"),
     )
-    await language.setValue(language.props("options").find(option => option.label === "日本語"))
+    await language.setValue({ label: "Español", value: "es" })
 
     await waitFor(
       () => server.schema.users.find(userId).language,
-      "ja",
+      "es",
       "Language should patch the current user",
       3000,
     )
-    await waitFor(() => language.props("label"), "言語")
     expect(getMockPreferencePatchRequests()).toEqual([
       `/social/GRP0/member-users/${relationId}`,
       `/social/users/${userId}`,
