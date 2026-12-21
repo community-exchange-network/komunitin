@@ -88,6 +88,23 @@ describe('MemberHasExpiredPostsRecently email notifications', () => {
     assert.equal(appNotifications.length, 0, 'In-app channel should not handle MemberHasExpiredPostsRecently')
   })
 
+  it('localizes a single expired post and the link to all offers in Japanese', async () => {
+    mockDate('2026-01-13T00:00:00.000Z')
+    const code = 'GRP1'
+    const offer = createPost('offers', {
+      groupCode: code, id: 'expired-offer', code: 'OFFJA', attributes: { expires: daysAgo(1) },
+    })
+    const member = offer.relationships.member.data.id
+    const user = getUserIdForMember(member)
+    db.users.find(item => item.id === user)!.attributes.language = 'ja'
+
+    await put(createEvent('MemberHasExpiredPosts', { code, user, data: { member } }))
+    assert.match(appNotifications[0].title, /^提供が1\s*日前に期限切れになりました$/)
+
+    await put(createEvent('MemberHasExpiredPostsRecently', { code, user, data: { member } }))
+    assert.ok(email.lastEmail().text.includes('提供できるものへ移動'))
+  })
+
   it('does not send email for MemberHasExpiredPosts event', async () => {
     mockDate('2026-01-13T00:00:00.000Z')
     const groupCode = 'GRP1'

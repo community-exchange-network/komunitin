@@ -41,6 +41,11 @@ describe('Welcome notification i18n', () => {
         title: `Bienvenue sur ${groupName} !`,
         body: `Bonjour ${memberName}, votre compte est maintenant actif ! Commencez à explorer les offres et besoins dans votre communauté. Bon échange !`,
       },
+      {
+        language: 'ja',
+        title: `${groupName}へようこそ！`,
+        body: `こんにちは、${memberName}さん！アカウントが有効になりました。コミュニティのみんなが提供できるものや探しているものを見てみましょう。楽しい交換を！`,
+      },
     ]
 
     for (const { language, title, body } of expectations) {
