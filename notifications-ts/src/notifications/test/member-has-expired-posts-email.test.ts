@@ -88,6 +88,22 @@ describe('MemberHasExpiredPostsRecently email notifications', () => {
     assert.equal(appNotifications.length, 0, 'In-app channel should not handle MemberHasExpiredPostsRecently')
   })
 
+  it('labels the link to all wants in an expired want email', async () => {
+    mockDate('2026-01-13T00:00:00.000Z')
+    const code = 'GRP1'
+    const need = createPost('needs', {
+      groupCode: code,
+      id: 'expired-need',
+      code: 'NEED1',
+      attributes: { expires: daysAgo(1) },
+    })
+    const member = need.relationships.member.data.id
+    const user = getUserIdForMember(member)
+
+    await put(createEvent('MemberHasExpiredPostsRecently', { code, user, data: { member } }))
+    assert.ok(email.lastEmail().text.includes('Go to your wants'))
+  })
+
   it('does not send email for MemberHasExpiredPosts event', async () => {
     mockDate('2026-01-13T00:00:00.000Z')
     const groupCode = 'GRP1'
