@@ -54,7 +54,7 @@
     "post_expired_title": "{{type}}が期限切れになりました",
     "post_expired_body": "あなたの{{type}}「{{excerpt}}」が期限切れになり非表示になりましたが、再有効化できます。",
     "member_expired_posts_title_one": "{{type}}が{{time, relativetime}}に期限切れになりました",
-    "member_expired_posts_title_other": "{{type}}が{{time, relativetime}}に期限切れになりました（他{{countMore}}件）",
+    "member_expired_posts_title_other": "期限切れの投稿：{{count}}件（{{type}}・{{time, relativetime}}）",
     "offers_count_one": "提供{{count}}件",
     "offers_count_other": "提供{{count}}件",
     "needs_count_one": "探しているもの{{count}}件",
