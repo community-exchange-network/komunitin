@@ -6,7 +6,6 @@ import App from '@/App.vue'
 import InputUpdate from '@/components/InputUpdate.vue'
 import SaveChanges from '@/components/SaveChanges.vue'
 import CategoriesField from '@/pages/admin/settings/CategoriesField.vue'
-import CommunitySettingsNav from '@/pages/admin/settings/CommunitySettingsNav.vue'
 import GroupStatusField from '@/pages/admin/settings/GroupStatusField.vue'
 import IconPicker from '@/pages/admin/settings/IconPicker.vue'
 import TrustlinesField from '@/pages/admin/settings/TrustlinesField.vue'
@@ -27,7 +26,7 @@ describe('Community settings', () => {
 
   const openSection = async (section: string) => {
     await wrapper.vm.$router.push(settingsPath)
-    const link = wrapper.getComponent(CommunitySettingsNav).get(`a[href$="/${section}"]`)
+    const link = wrapper.get(`.q-page nav a[href$="/${section}"]`)
     const title = link.get('.q-item__section--main').text()
     await link.trigger('click')
     await waitFor(() => wrapper.vm.$route.path, `${settingsPath}/${section}`)
@@ -58,14 +57,14 @@ describe('Community settings', () => {
     const sections = ['signup', 'marketplace', 'emails', 'external-transfers', 'permissions', 'account-rules']
     if (import.meta.env.FEAT_TOPUP === 'true') sections.push('contributions')
     sections.push('status')
-    expect(wrapper.getComponent(CommunitySettingsNav).findAll('a').map(link => link.attributes('href')))
+    expect(wrapper.findAll('.q-page nav a').map(link => link.attributes('href')))
       .toEqual(sections.map(section => `${settingsPath}/${section}`))
     expect(wrapper.find('h1').exists()).toBe(false)
 
     await wrapper.vm.$router.push('/home')
     await wrapper.vm.$router.push(`${settingsPath}/emails`)
     await waitFor(() => wrapper.element.querySelector('h1')?.textContent, 'Emails')
-    expect(wrapper.findComponent(CommunitySettingsNav).exists()).toBe(false)
+    expect(wrapper.find('.q-page nav').exists()).toBe(false)
     await wrapper.get('button#back').trigger('click')
     await waitFor(() => wrapper.vm.$route.path, '/home')
   })
@@ -208,7 +207,7 @@ describe('Community settings', () => {
       window.dispatchEvent(new Event('resize'))
       await wrapper.vm.$router.push(settingsPath)
       await waitFor(() => wrapper.element.querySelector('h1')?.textContent, 'Signup')
-      const index = wrapper.getComponent(CommunitySettingsNav)
+      const index = wrapper.get('.q-page nav')
       expect(index.get('a[href$="/signup"]').classes()).toContain('bg-active')
       expect(getInput(wrapper, wrapper.vm.$t('minOffers')).element.value).toBe('2')
       await index.get('a[href$="/emails"]').trigger('click')
@@ -251,6 +250,7 @@ describe('Community settings', () => {
 
   it('shows account controls for opt-in rules and hides community-disabled rules', async () => {
     await openSection('account-rules')
+    const memberRules = `/groups/GRP0/admin/members/${store.getters.myMember.attributes.code}/settings/account-rules`
     const delay = wrapper.vm.$t('enableAcceptPaymentsAfter2w')
     const credit = wrapper.vm.$t('enableOnPaymentCreditLimit')
     const toggle = (label: string) => wrapper.findAllComponents(ToggleItem).find(field => field.props('label') === label)
@@ -260,7 +260,7 @@ describe('Community settings', () => {
       await getToggle(wrapper, delay).trigger('click')
       await waitFor(() => !!saved().defaultAcceptPaymentsAfter)
     }
-    await wrapper.vm.$router.push('/settings')
+    await wrapper.vm.$router.push(memberRules)
     await waitFor(() => !!toggle(delay))
     expect(limit().exists()).toBe(false)
     expect(toggle(credit)).toBeUndefined()
@@ -290,7 +290,7 @@ describe('Community settings', () => {
     await getToggle(wrapper, delay).trigger('click')
     await waitFor(() => saved().defaultOnPaymentCreditLimit === 0 && saved().defaultAcceptPaymentsAfter === false)
 
-    await wrapper.vm.$router.push('/settings')
+    await wrapper.vm.$router.push(memberRules)
     await waitFor(() => limit().exists())
     expect(toggle(credit)).toBeUndefined()
     expect(toggle(delay)).toBeUndefined()
@@ -311,7 +311,7 @@ describe('Community settings', () => {
     await openSection('account-rules')
     await limit().setValue('25')
     await waitFor(() => saved().defaultOnPaymentCreditLimit > 0)
-    await wrapper.vm.$router.push('/settings')
+    await wrapper.vm.$router.push(memberRules)
     await waitFor(() => limit().exists() && !toggle(credit))
     expect((limit().element as HTMLInputElement).value).toBe('')
     expect(limit().attributes('placeholder')).toMatch(/^25(\.0+)?$/)
@@ -319,17 +319,9 @@ describe('Community settings', () => {
 
   it('saves the currency symbol without sending the creation timestamp', async () => {
     await wrapper.vm.$router.push('/groups/GRP0/admin/edit')
-    const symbol = `input[aria-label="${wrapper.vm.$t('currencySymbol')}"]`
-    await waitFor(() => wrapper.find(symbol).exists(), true)
-
-    const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    onTestFinished(() => fetchSpy.mockRestore())
-    const patchBody = () => fetchSpy.mock.calls.find(([url, options]) =>
-      url === `${config.ACCOUNTING_URL}/GRP0/currency` && options?.method === 'PATCH'
-    )?.[1]?.body
-    await wrapper.get(symbol).setValue('0')
-    await waitFor(() => !!patchBody(), true)
-    const { attributes } = JSON.parse(patchBody() as string).data
+    await waitFor(() => wrapper.text().includes(wrapper.vm.$t('currencySymbol')), true)
+    await getInput(wrapper, wrapper.vm.$t('currencySymbol')).setValue('0')
+    const { attributes } = await readPatch(`${accounting}/currency`)
     expect(attributes).toHaveProperty('symbol', '0')
     expect(attributes).not.toHaveProperty('created')
   })

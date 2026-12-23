@@ -1,6 +1,8 @@
 {
   "accountPermissions": "Autorisations du compte",
   "accountPreferences": "Préférences du compte",
+  "notificationsAndEmail": "Notifications et courriels",
+  "noLinkedUser": "Aucun utilisateur n'est associé à ce compte.",
   "administration": "Administration",
   "editGroup": "Modifier la communauté",
   "editGroupText": "Définissez les attributs principaux de votre communauté d'échange.",

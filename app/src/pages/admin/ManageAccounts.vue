@@ -58,10 +58,11 @@
                 @click.stop="acceptMember(member)"
               />
               <delete-member-btn
+                admin
                 flat
                 :label="$t('delete')"
                 :member="member"
-                @delete="loadPending"
+                :after-delete="loadPending"
               />
             </div>
           </template>
@@ -225,9 +226,10 @@ import Avatar from '@/components/Avatar.vue';
 import MemberHeader from '@/components/MemberHeader.vue';
 import DeleteMemberBtn from '@/pages/settings/DeleteMemberBtn.vue';
 import MemberStatusChip from '../../components/MemberStatusChip.vue';
-import type { Account, AccountSettings, CurrencySettings, Group, Member } from '@/store/model';
+import type { EditableMember } from '@/composables/editableMember'
+import type { Account, AccountSettings, CurrencySettings, Member } from '@/store/model'
 import type { LoadListPayload } from '@/store/resources';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'vuex';
 import formatCurrency from '@/plugins/FormatCurrency';
@@ -257,19 +259,25 @@ const currencySettings = computed(() => currency.value?.settings)
 const formatAmount = (amount: number | false | undefined) => typeof amount === "number" ? formatCurrency(amount, currency.value) : ""
 
 // Load account requests.
-const pending = ref<(Member & {group: Group})[]>([])
+const pending = shallowRef<EditableMember[]>([])
 const loadingPending = ref(true)
 const loadPending = async () => {
-  await store.dispatch('members/loadList', {
-    group: props.code,
-    filter: {
-      status: "pending"
-    }
-  })
-  pending.value = store.getters['members/currentList']
-  loadingPending.value = false
+  try {
+    // Keep the main list free for the accounts table.
+    const ids: string[] = await store.dispatch('members/loadList', {
+      group: props.code,
+      include: 'account',
+      filter: {
+        status: "pending"
+      },
+      onlyResources: true
+    })
+    pending.value = ids.map(id => store.getters['members/one'](id))
+  } finally {
+    loadingPending.value = false
+  }
 }
-const loadPendingPromise = loadPending()
+void loadPending()
 
 // Load accounts.
 type ExtendedMember = Member & { account: Account & { settings: AccountSettings }}
@@ -395,9 +403,6 @@ const accountStatuses = ["active", "disabled", "suspended"]
 
 const load = async (scope: {pagination: Pagination, filter?: string}) => {  
   loading.value = true
-  // Wait for the pending requests to be loaded, since otherwise the store
-  // could mess up the two concurrent requests.
-  await loadPendingPromise
 
   const { rowsPerPage, sortBy, descending, page } = scope.pagination
   const sortField = sortBy ?? "code"
@@ -510,15 +515,15 @@ onMounted(() => {
 })
 
 const router = useRouter()
-const memberClick = (member: Member) => {
+const memberClick = (member: EditableMember) => {
   router.push({name: 'Member', params: {
-    code: (member as Member & {group: Group}).group.attributes.code,
+    code: member.group.attributes.code,
     memberCode: member.attributes.code
   }})
 }
 
 const loadingAcceptMember = ref(false)
-const acceptMember = async (member: Member & {group: Group}) => {
+const acceptMember = async (member: EditableMember) => {
   try {
     loadingAcceptMember.value = true
     await store.dispatch('members/update', {

@@ -1,13 +1,13 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import type { DeepPartial } from 'quasar'
 import { useResource } from './useResources'
+import { useSaveChanges } from './useSaveChanges'
 import type { Currency, CurrencySettings, Group, GroupSettings } from '@/store/model'
 
 /** Shared resources and saves for one mounted community settings shell. */
-export const useCommunitySettingsContext = (
-  groupCode: MaybeRefOrGetter<string>,
-  save: (action: () => Promise<void>) => Promise<void>
-) => {
+export const useCommunitySettingsContext = (groupCode: MaybeRefOrGetter<string>) => {
+  const changes = useSaveChanges()
+  const { save } = changes
   const code = computed(() => toValue(groupCode))
   const options = computed(() => ({ group: code.value, include: 'settings' }))
   const { resource: group, loaded: groupLoaded } = useResource<Group & { settings: GroupSettings }>('groups', options)
@@ -43,7 +43,7 @@ export const useCommunitySettingsContext = (
   return {
     code, group, currency, groupSettings, currencySettings, loaded,
     updatingCurrency, updatingCurrencySettings,
-    save, saveGroupSettings, saveCurrency, saveCurrencySettings
+    changes, saveGroupSettings, saveCurrency, saveCurrencySettings
   }
 }
 

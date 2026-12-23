@@ -85,7 +85,7 @@
     <div class="text-on-surface-medium">
       {{ $t('trustlinesText') }}
     </div>
-    <community-trustlines :code="code" :save="save" />
+    <community-trustlines :code="code" :save="changes.save" />
   </div>
 </template>
 
@@ -101,7 +101,7 @@ import type { CommunitySettingsContext } from '@/composables/useCommunitySetting
 const { settingsContext } = defineProps<{ settingsContext: CommunitySettingsContext }>()
 const {
   code, groupSettings, currency, currencySettings, updatingCurrency, updatingCurrencySettings,
-  save, saveGroupSettings, saveCurrency, saveCurrencySettings
+  changes, saveGroupSettings, saveCurrency, saveCurrencySettings
 } = settingsContext
 const allowAnonymousMemberList = ref(groupSettings.value.attributes.allowAnonymousMemberList ?? false)
 

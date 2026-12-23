@@ -17,7 +17,7 @@ import type { TopupSettings } from './model'
 import type { DeepPartial } from 'quasar'
 
 const { settingsContext } = defineProps<{ settingsContext: CommunitySettingsContext }>()
-const { code, currency, save } = settingsContext
+const { code, currency, changes } = settingsContext
 const { resource: topupSettings, loaded, loading: loadingTopupSettings, update } = useResource<TopupSettings>('topup-settings', { group: code.value })
-const updateTopupSettings = (settings: DeepPartial<TopupSettings>) => save(() => update(settings))
+const updateTopupSettings = (settings: DeepPartial<TopupSettings>) => changes.save(() => update(settings))
 </script>

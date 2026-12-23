@@ -1,5 +1,5 @@
 import type { VueWrapper } from '@vue/test-utils'
-import { QBtn, QDialog, QInput } from 'quasar'
+import { QBtn, QDialog, QExpansionItem, QInput } from 'quasar'
 import { assert } from 'vitest'
 import ConfirmBtn from '@/components/ConfirmBtn.vue'
 import ToggleItem from '@/components/ToggleItem.vue'
@@ -22,6 +22,10 @@ export const getInput = (scope: Scope, label: string) => byLabel(scope.findAllCo
 /** Get the switch for a labeled toggle. */
 export const getToggle = (scope: Scope, label: string) => byLabel(scope.findAllComponents(ToggleItem), label)
   .get('[role="switch"]')
+
+/** Get the header that expands or collapses a labeled section. */
+export const getExpansion = (scope: Scope, label: string) => byLabel(scope.findAllComponents(QExpansionItem), label)
+  .get('[aria-expanded]')
 
 /** Open a confirmation dialog and accept the named action. */
 export const confirmAction = async (scope: Scope, label: string) => {

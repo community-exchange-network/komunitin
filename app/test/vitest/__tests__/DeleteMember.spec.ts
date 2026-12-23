@@ -6,11 +6,12 @@ import SelectAccount from '@/components/SelectAccount.vue'
 import DeleteMemberBtn from '@/pages/settings/DeleteMemberBtn.vue'
 import ConfirmMemberDeletion from '@/pages/settings/ConfirmMemberDeletion.vue'
 import { Auth } from '@/plugins/Auth'
+import formatCurrency from '@/plugins/FormatCurrency'
 import { getMockMemberDeletionLink } from '@/server/AuthServer'
 import { failNextMockIdentityDeletion } from '@/server/SocialServer'
 import server, { seeds } from '@/server'
 import { mountComponent, waitFor } from '../utils'
-import { getButton } from '../utils/controls'
+import { getButton, getExpansion } from '../utils/controls'
 
 // Mirage does not type registered model associations.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -28,6 +29,9 @@ describe('Member deletion', () => {
     member.account.update({ balance: 0 })
     wrapper = await mountComponent(App, { login: user })
     await wrapper.vm.$router.push('/settings')
+    const status = wrapper.vm.$t('accountStatusAndDeletion')
+    await waitFor(() => wrapper.text().includes(status))
+    await getExpansion(wrapper, status).trigger('click')
     await waitFor(() => wrapper.findComponent(DeleteMemberBtn).exists(), true)
     const deletion = wrapper.getComponent(DeleteMemberBtn)
     await deletion.get("button[title='Delete account']").trigger('click')
@@ -81,19 +85,22 @@ describe('Member deletion', () => {
     await waitFor(() => dialog.getComponent(QCard).isVisible(), true)
     await getButton(dialog, 'Delete').trigger('click')
     await waitFor(() => !!schema.members.find(member.id).deleted, true)
+    await waitFor(() => wrapper.findAllComponents(DeleteMemberBtn)
+      .some(button => button.props('member').id === member.id), false)
   })
 
-  it('lets an admin settle a negative balance and delete another member without email', async () => {
+  it('requires confirmation of a changed balance before settling and deleting a member', async () => {
     const member = schema.groups.findBy({ code: 'GRP0' }).members.models[11]
-    member.account.update({ balance: -50 })
+    member.account.update({ balance: -5000 })
     wrapper = await mountComponent(App, { login: true })
-    await wrapper.vm.$router.push(`/groups/GRP0/admin/members/${member.code}/settings`)
-    await waitFor(() => wrapper.findComponent(DeleteMemberBtn).exists()
-      && wrapper.getComponent(DeleteMemberBtn).props('member').account?.attributes.balance === -50, true)
+    await wrapper.vm.$router.push(`/groups/GRP0/admin/members/${member.code}/settings/status`)
+    await waitFor(() => wrapper.find("button[title='Delete account']:enabled").exists())
     const deletion = wrapper.getComponent(DeleteMemberBtn)
     await deletion.get("button[title='Delete account']").trigger('click')
     const dialog = deletion.getComponent(QDialog)
     await waitFor(() => dialog.getComponent(QCard).isVisible(), true)
+    const currency = deletion.props('member').account.currency
+    expect(dialog.getComponent(QCard).text()).toContain(formatCurrency(-5000, currency))
     expect(dialog.getComponent(QCard).text()).not.toContain('send you an email')
 
     const select = deletion.getComponent(SelectAccount)
@@ -106,17 +113,22 @@ describe('Member deletion', () => {
     const recipientBalance = recipientAccount.balance
     await recipient.trigger('click')
 
-    // The balance changes on the server while the confirmation dialog is open.
-    member.account.update({ balance: -75 })
-
     const transfers = schema.transfers.all().length
     const previousLink = getMockMemberDeletionLink()
+    member.account.update({ balance: -7500 })
+    await getButton(dialog, 'Delete account').trigger('click')
+    await waitFor(() => dialog.findComponent(QCard).exists()
+      && dialog.getComponent(QCard).text().includes(formatCurrency(-7500, currency)))
+    expect(schema.transfers.all()).toHaveLength(transfers)
+    expect(schema.members.find(member.id).deleted).toBeFalsy()
+
     await getButton(dialog, 'Delete account').trigger('click')
     await waitFor(() => !!schema.members.find(member.id).deleted, true)
     expect(member.account.balance).toBe(0)
     expect(member.account.status).toBe('deleted')
     expect(schema.transfers.all().length).toBe(transfers + 1)
-    expect(schema.accounts.find(recipientAccount.id).balance).toBe(recipientBalance - 75)
+    expect(schema.accounts.find(recipientAccount.id).balance).toBe(recipientBalance - 7500)
     expect(getMockMemberDeletionLink()).toBe(previousLink)
+    await waitFor(() => wrapper.vm.$route.name, 'ManageAccounts')
   })
 })

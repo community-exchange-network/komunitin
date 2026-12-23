@@ -400,6 +400,7 @@
   "appUpdateAvailable": "È disponibile un aggiornamento dell'app",
   "update": "Aggiorna",
   "accountStatus": "Stato dell'account",
+  "accountStatusAndDeletion": "Stato ed eliminazione dell'account",
   "active": "Attivo",
   "disabled": "Disattivato",
   "suspended": "Sospeso",

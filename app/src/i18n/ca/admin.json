@@ -1,6 +1,8 @@
 {
   "accountPermissions": "Permisos del compte",
   "accountPreferences": "Preferències del compte",
+  "notificationsAndEmail": "Notificacions i correus electrònics",
+  "noLinkedUser": "Aquest compte no té cap usuari vinculat.",
   "administration": "Administració",
   "editGroup": "Edita comunitat",
   "editGroupText": "Defineix els atributs principals de la teva comunitat d'intercanvi.",

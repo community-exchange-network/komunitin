@@ -38,6 +38,30 @@ const communitySettingsRoutes: RouteRecordRaw[] = [
   ...topupSettingsRoutes
 ]
 
+const memberSettingsRoutes: RouteRecordRaw[] = [
+  {
+    path: '',
+    name: 'AdminEditSettings',
+    component: () => import('../pages/admin/members/settings/MemberPermissions.vue')
+  },
+  {
+    path: 'permissions',
+    component: () => import('../pages/admin/members/settings/MemberPermissions.vue')
+  },
+  {
+    path: 'account-rules',
+    component: () => import('../pages/admin/members/settings/MemberPreferences.vue')
+  },
+  {
+    path: 'notifications',
+    component: () => import('../pages/settings/MemberCommunications.vue')
+  },
+  {
+    path: 'status',
+    component: () => import('../pages/settings/MemberAccountStatus.vue')
+  }
+]
+
 export const adminRoutes: RouteRecordRaw[] = [
   {
     path: '/groups/:code/admin',
@@ -79,8 +103,10 @@ export const adminRoutes: RouteRecordRaw[] = [
       {
         path: 'members/:memberCode/settings',
         props: true,
-        name: 'AdminEditSettings',
-        component: () => import('../pages/settings/EditSettings.vue')
+        name: 'MemberSettings',
+        meta: { pageRoot: true },
+        component: () => import('../pages/admin/members/settings/EditMemberSettings.vue'),
+        children: memberSettingsRoutes
       },
       {
         path: 'transactions',

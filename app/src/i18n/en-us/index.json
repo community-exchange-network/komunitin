@@ -398,6 +398,7 @@
   "appUpdateAvailable": "A new version of the app is available",
   "update": "Update",
   "accountStatus": "Account Status",
+  "accountStatusAndDeletion": "Account status and deletion",
   "active": "Active",
   "disabled": "Disabled",
   "suspended": "Suspended",

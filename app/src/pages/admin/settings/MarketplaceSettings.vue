@@ -34,19 +34,19 @@ import CategoriesField from './CategoriesField.vue'
 import type { CommunitySettingsContext } from '@/composables/useCommunitySettings'
 
 const { settingsContext } = defineProps<{ settingsContext: CommunitySettingsContext }>()
-const { code, save } = settingsContext
+const { code, changes } = settingsContext
 const { resources: categories, load, loading } = useResources<Category>('categories', { group: code.value })
 const { update: updateCategory, create: createCategory, remove: removeCategory } = useResource<Category>('categories', { group: code.value }, { immediate: false })
 
 const update = (category: DeepPartial<Category> & ResourceIdentifierObject) => {
-  return save(() => updateCategory(category))
+  return changes.save(() => updateCategory(category))
 }
-const create = (category: DeepPartial<Category>) => save(async () => {
+const create = (category: DeepPartial<Category>) => changes.save(async () => {
   await createCategory(category)
   // A failed refresh must not replay a successful mutation.
   await load().catch(handleError)
 })
-const remove = (category: Category) => save(async () => {
+const remove = (category: Category) => changes.save(async () => {
   await removeCategory(category.id)
   await load().catch(handleError)
 })

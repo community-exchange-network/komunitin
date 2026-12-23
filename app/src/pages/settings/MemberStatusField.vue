@@ -1,7 +1,7 @@
 <template>
   <div class="q-gutter-y-md">
     <div class="text-body-medium text-on-surface-medium">
-      {{ current.text.value }}
+      {{ text }}
     </div>
     <div>
       <q-field
@@ -9,121 +9,100 @@
         :label="t('accountStatus')"
         standout
         class="input-standout-light"
-        readonly        
+        readonly
       >
         <member-status-chip :status="currentStatus" />
       </q-field>
     </div>
     <div class="row justify-end q-gutter-md q-mt-none">
       <confirm-btn
-        v-if="show.enable"
+        v-if="canEnable"
         :label="t('enableAccount')"
         :color="active.color.value"
         :icon="active.icon.value"
         outline
-        :loading="enableAccountLoading"
-        @confirm="enableAccount"
+        :loading="pendingStatus === 'active'"
+        :disable="!!pendingStatus"
+        @confirm="setMemberStatus('active')"
       >
         {{ t('enableAccountConfirmText') }}
       </confirm-btn>
       <confirm-btn
-        v-if="show.disable"
+        v-if="currentStatus === 'active'"
         :label="t('disableAccount')"
         :color="disabled.color.value"
         :icon="disabled.icon.value"
         outline
-        :loading="disableAccountLoading"
-        @confirm="disableAccount"
+        :loading="pendingStatus === 'disabled'"
+        :disable="!!pendingStatus"
+        @confirm="setMemberStatus('disabled')"
       >
         {{ t('disableAccountConfirmText') }}
       </confirm-btn>
       <confirm-btn
-        v-if="show.suspend"
+        v-if="admin && currentStatus === 'active'"
         :label="t('suspendAccount')"
         :color="suspended.color.value"
         :icon="suspended.icon.value"
         outline
-        :loading="suspendAccountLoading"
-        @confirm="suspendAccount"
+        :loading="pendingStatus === 'suspended'"
+        :disable="!!pendingStatus"
+        @confirm="setMemberStatus('suspended')"
       >
         {{ t('suspendAccountConfirmText') }}
       </confirm-btn>
     </div>
   </div>
 </template>
-<script lang="ts" setup>
 
-import ConfirmBtn from '../../components/ConfirmBtn.vue';
-import MemberStatusChip from '../../components/MemberStatusChip.vue';
-
-import type { Ref} from 'vue';
-import { computed, ref } from 'vue';
-import { useI18n } from 'vue-i18n';
-import { useStore } from 'vuex';
-import { useQuasar } from 'quasar';
-import type { Account, Currency, Group, Member } from '../../store/model';
-import { useAccountStatus } from '../../composables/accountStatus';
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useStore } from 'vuex'
+import { useQuasar } from 'quasar'
+import ConfirmBtn from '@/components/ConfirmBtn.vue'
+import MemberStatusChip from '@/components/MemberStatusChip.vue'
+import { useAccountStatus } from '@/composables/accountStatus'
+import type { EditableMember } from '@/composables/editableMember'
 
 const props = defineProps<{
-  member: Member & { account: Account, group: Group & { currency: Currency }}
-}>();
+  member: EditableMember
+  admin: boolean
+}>()
 
 const store = useStore()
+const q = useQuasar()
+const { t } = useI18n()
 const currentStatus = computed(() => props.member.attributes.status)
-
+const { text } = useAccountStatus(currentStatus)
 const active = useAccountStatus('active')
 const disabled = useAccountStatus('disabled')
 const suspended = useAccountStatus('suspended')
+const canEnable = computed(() =>
+  currentStatus.value === 'disabled' || (props.admin && currentStatus.value === 'suspended')
+)
 
-const current = useAccountStatus(() => currentStatus.value)
+type TargetStatus = 'active' | 'disabled' | 'suspended'
+const pendingStatus = ref<TargetStatus>()
 
-const show = computed(() => {
-  const status = currentStatus.value
-  const isAdmin = store.getters.isAdmin
-  return {
-    enable: (status === 'disabled' || (status === 'suspended' && isAdmin)),
-    disable: status === 'active',
-    suspend: isAdmin && status === 'active'
-  }
-})
-
-
-const q = useQuasar()
-
-const setMemberStatus = async (status: "active" | "disabled" | "suspended", loadingRef: Ref<boolean>) => {
+// Social updates the linked account status, so only refresh it in Accounting.
+const setMemberStatus = async (status: TargetStatus) => {
+  const { member } = props
+  const group = member.group.attributes.code
+  const accountId = member.relationships.account.data?.id
   try {
-    loadingRef.value = true
+    pendingStatus.value = status
     await store.dispatch('members/update', {
-      id: props.member.id,
-      group: props.member.group.attributes.code,
-      resource: {
-        type: "members",
-        attributes: {
-          status
-        }
-      }
+      id: member.id,
+      group,
+      resource: { type: 'members', attributes: { status } }
     })
-    await store.dispatch('accounts/load', {
-      id: props.member.account.id,
-      group: props.member.group.currency.attributes.code
-    })
-    q.notify({
-      message: t('accountStatusUpdated'),
-      color: "positive"
-    })
+    if (accountId) {
+      await store.dispatch('accounts/load', { id: accountId, group })
+    }
+    q.notify({ message: t('accountStatusUpdated'), color: 'positive' })
   } finally {
-    loadingRef.value = false
+    pendingStatus.value = undefined
   }
 }
-
-const disableAccountLoading = ref(false)
-const enableAccountLoading = ref(false)
-const suspendAccountLoading = ref(false)
-
-const disableAccount = () => setMemberStatus("disabled", disableAccountLoading)
-const enableAccount = () => setMemberStatus("active", enableAccountLoading)
-const suspendAccount = () => setMemberStatus("suspended", suspendAccountLoading)
-
-const { t } = useI18n();
-
 </script>

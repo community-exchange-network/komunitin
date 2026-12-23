@@ -7,7 +7,7 @@ import server, { seeds } from '@/server'
 import type { Account, Member } from '@/store/model'
 import { config } from '@/utils/config'
 import { mountComponent, waitFor } from '../utils'
-import { confirmAction } from '../utils/controls'
+import { confirmAction, getButton } from '../utils/controls'
 
 describe('Member status settings', () => {
   let wrapper: VueWrapper
@@ -24,7 +24,7 @@ describe('Member status settings', () => {
       members: { all: () => { models: Array<{ id: string, code: string }> } }
     }).members.all().models[1]
 
-    await wrapper.vm.$router.push(`/groups/GRP0/admin/members/${target.code}/settings`)
+    await wrapper.vm.$router.push(`/groups/GRP0/admin/members/${target.code}/settings/status`)
     await waitFor(
       () => wrapper.findComponent(MemberStatusField).exists(),
       true,
@@ -45,6 +45,9 @@ describe('Member status settings', () => {
     )
     const transition = async (label: string, status: Account['attributes']['status'], count: number) => {
       await confirmAction(wrapper.getComponent(MemberStatusField), label)
+      if (status === 'suspended') {
+        expect(getButton(wrapper.getComponent(MemberStatusField), 'Disable Account').attributes('disabled')).toBeDefined()
+      }
 
       await waitFor(
         () => wrapper.getComponent(MemberStatusChip).props('status'),

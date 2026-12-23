@@ -11,7 +11,6 @@
     <account-preferences-fields
       :settings="accountSettings"
       :currency="currency"
-      :limits="false"
       @update:settings="updateSettings"
     />
   </div>

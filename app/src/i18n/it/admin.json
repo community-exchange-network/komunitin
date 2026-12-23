@@ -1,6 +1,8 @@
 {
   "accountPermissions": "Permessi del conto",
   "accountPreferences": "Preferenze del conto",
+  "notificationsAndEmail": "Notifiche ed email",
+  "noLinkedUser": "Questo conto non ha utenti collegati.",
   "administration": "Amministrazione",
   "editGroup": "Modifica comunità",
   "editGroupText": "Definisci gli attributi principali della tua comunità di scambio.",
