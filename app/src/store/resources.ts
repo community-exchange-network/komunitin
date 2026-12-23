@@ -854,7 +854,7 @@ export class Resources<T extends ResourceObject, S> implements Module<ResourcesS
   }
 
   /**
-   * Fetches the current list of resources.
+   * Loads the first page and returns its resource IDs in response order.
    *
    * @param payload Configure the request by filtering the results, including related resources, including the current location, sorting.
    */
@@ -883,7 +883,7 @@ export class Resources<T extends ResourceObject, S> implements Module<ResourcesS
         const next = this.buildAdjacentUrl(url, +1)
         context.commit("next", next)
         context.commit("prev", null)
-        return
+        return [...context.state.pages[queryKey][0]]
       }
     }
 
@@ -899,6 +899,7 @@ export class Resources<T extends ResourceObject, S> implements Module<ResourcesS
         payload.onlyResources,
         payload.ignoreExternalErrors
       );
+      return data.data.map(resource => resource.id)
     } catch (error) {
       throw KError.getKError(error);
     }

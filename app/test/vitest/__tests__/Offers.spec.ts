@@ -1,7 +1,9 @@
  
 import type { VueWrapper } from "@vue/test-utils";
 import App from "../../../src/App.vue";
-import { mountComponent, pauseRequests, requireText, waitFor } from "../utils";
+import { mountComponent, requireText, waitFor } from "../utils";
+import { pauseRequests } from "../utils/requests"
+import { confirmAction } from "../utils/controls"
 import { QBtn, QInfiniteScroll, QLinearProgress, QSelect, QItem } from "quasar";
 import OfferCard from "../../../src/components/OfferCard.vue";
 import FloatingBtn from '@/components/FloatingBtn.vue';
@@ -11,7 +13,6 @@ import server, { seeds } from "@/server";
 import SelectCategory from "@/components/SelectCategory.vue";
 import type { Category, Member, Offer } from "@/store/model";
 import DeleteOfferBtn from "@/components/DeleteOfferBtn.vue";
-import ConfirmBtn from "@/components/ConfirmBtn.vue";
 import { createPost } from "../utils/posts";
 
 type FullOffer = Offer & { member: Member, category: Category };
@@ -144,6 +145,18 @@ describe("Offers", () => {
     expect(wrapper.vm.$store.getters['offers/current'].id).toBe(anotherOffer.id)
   })
 
+  it('keeps a new offer draft on the same path and clears it when switching communities', async () => {
+    const router = wrapper.vm.$router
+    const title = () => wrapper.get<HTMLInputElement>("[name='title']")
+    await router.push('/groups/GRP0/offers/new')
+    await title().setValue('Community gardening')
+    await router.push('/groups/GRP0/offers/new?from=marketplace#form')
+    expect(title().element.value).toBe('Community gardening')
+
+    await router.push('/groups/GRP1/offers/new')
+    expect(title().element.value).toBe('')
+  })
+
   it ("creates an offer", async() => {
     await wrapper.vm.$router.push("/groups/GRP0/offers/new")
     await waitFor(() => wrapper.text().includes("Preview"), true, "New offer form should load");
@@ -197,8 +210,7 @@ describe("Offers", () => {
 
   it('deletes an offer without rendering the removed resource', async () => {
     const offerId = wrapper.vm.$store.getters['offers/current'].id
-    const deleteOffer = wrapper.getComponent(DeleteOfferBtn)
-    deleteOffer.getComponent(ConfirmBtn).vm.$emit('confirm')
+    await confirmAction(wrapper.getComponent(DeleteOfferBtn), "Delete")
 
     await waitFor(() => wrapper.vm.$route.path, '/groups/GRP0/offers')
     expect(wrapper.vm.$store.getters['offers/one'](offerId)).toBeNull()

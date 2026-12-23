@@ -35,7 +35,7 @@
   "topupRetry": "貢献を再試行",
   "topupGoToTransfer": "送受信を確認",
   "topupShowPaymentDetails": "詳細",
-  "topupSettings": "貢献の設定",
+  "topupSettings": "貢献",
   "topupSettingsText": "外部の決済方法を使った貢献の方法を設定します。",
   "topupEnable": "貢献を有効にする",
   "topupEnableHint": "メンバーが貢献できるようにします。この機能はスーパー管理者が有効にする必要があります。",

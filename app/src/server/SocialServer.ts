@@ -21,13 +21,6 @@ let memberCreateFailures = 0
 let memberCreateResponseFailures = 0
 let memberCreateCount = 0
 let groupPatchFailures = 0
-const preferencePatchRequests: string[] = []
-
-export const getMockPreferencePatchRequests = () => [...preferencePatchRequests]
-
-export const resetMockPreferencePatchRequests = () => {
-  preferencePatchRequests.length = 0
-}
 
 export const failNextMockGroupPatch = () => {
   groupPatchFailures++
@@ -675,7 +668,6 @@ export default {
     })
 
     server.patch(urlSocial + "/:code/member-users/:id", (schema: any, request: any) => {
-      preferencePatchRequests.push(new URL(request.url).pathname)
       const relation = schema.memberUsers.find(request.params.id)
       const attributes = JSON.parse(request.requestBody).data.attributes
       relation.update({
@@ -879,7 +871,6 @@ export default {
     });
 
     server.patch(urlSocial + "/users/:id", (schema: any, request: any) => {
-      preferencePatchRequests.push(new URL(request.url).pathname)
       const user = schema.users.find(request.params.id)
       user.update(JSON.parse(request.requestBody).data.attributes)
       return user

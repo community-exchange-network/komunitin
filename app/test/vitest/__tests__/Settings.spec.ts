@@ -1,225 +1,212 @@
-import type { VueWrapper } from "@vue/test-utils"
-import { QBtn, QDialog, QInput, QItem, QSelect } from "quasar"
-import App from "@/App.vue"
-import InputUpdate from "@/components/InputUpdate.vue"
-import ToggleItem from "@/components/ToggleItem.vue"
-import NfcTagsList from "@/components/NfcTagsList.vue"
-import NfcTagInput from "@/components/NfcTagInput.vue"
-import NfcTagScanner from "@/components/NfcTagScanner.vue"
-import { i18n } from "@/boot/i18n"
-import EditSettings from "@/pages/settings/EditSettings.vue"
-import AccountSettingsFields from "@/pages/settings/AccountSettingsFields.vue"
-import server, { seeds } from "@/server"
-import {
-  getMockPreferencePatchRequests,
-  resetMockPreferencePatchRequests,
-} from "@/server/SocialServer"
-import { mountComponent, pauseRequests, waitFor } from "../utils"
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
+import { QBtn, QDialog, QItem, QSelect } from 'quasar'
+import App from '@/App.vue'
+import InputUpdate from '@/components/InputUpdate.vue'
+import NfcTagInput from '@/components/NfcTagInput.vue'
+import NfcTagScanner from '@/components/NfcTagScanner.vue'
+import NfcTagsList from '@/components/NfcTagsList.vue'
+import EditSettings from '@/pages/settings/EditSettings.vue'
+import server, { seeds } from '@/server'
+import { config } from '@/utils/config'
+import { mountComponent, waitFor } from '../utils'
+import { confirmAction, getButton, getExpansion, getInput, getToggle } from '../utils/controls'
+import { capturePatches, pauseRequests } from '../utils/requests'
 
-describe("Member-user settings", () => {
+// Mirage does not type registered model associations.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const schema = server.schema as any
+
+describe('Member settings', () => {
   let wrapper: VueWrapper
+  let readPatch: ReturnType<typeof capturePatches>
+  const adminSettings = (code: string) => `/groups/GRP0/admin/members/${code}/settings`
+  const accountUrl = (id: string) => `${config.ACCOUNTING_URL}/GRP0/accounts/${id}`
+  const memberUserUrl = (id: string) => `${config.SOCIAL_URL}/GRP0/member-users/${id}`
+  const otherMember = () => schema.groups.findBy({ code: 'GRP0' }).members.models[1]
 
-  const settingsPage = () => wrapper.findComponent(EditSettings)
-  const notificationToggle = () => settingsPage().findAllComponents(ToggleItem).find(
-    item => item.props("label") === i18n.global.t("myAccountNotifications"),
-  )
-  const groupNotificationToggle = () => settingsPage().findAllComponents(ToggleItem).find(
-    item => item.props("label") === i18n.global.t("groupNotifications"),
-  )
+  const updateLimit = async (label: string, value: string) => {
+    const field = wrapper.findAllComponents(InputUpdate).find(field => field.text().includes(label))
+    await getInput(field, label).setValue(value)
+    await getButton(field, wrapper.vm.$t('update')).trigger('click')
+  }
 
   beforeAll(async () => {
     seeds()
-    server.schema.users.first().update({ language: "ca" })
+    schema.users.first().update({ language: 'ca' })
     wrapper = await mountComponent(App, { login: true })
-    await wrapper.vm.$router.push("/home")
-    await waitFor(() => wrapper.vm.$store.getters.myMemberUser !== undefined)
-    await wrapper.vm.$router.push("/settings")
+    await wrapper.vm.$router.push('/home')
+    await waitFor(() => !!wrapper.vm.$store.getters.myMemberUser)
   })
-
+  beforeEach(() => { readPatch = capturePatches() })
   afterAll(() => wrapper.unmount())
 
-  beforeEach(() => {
-    resetMockPreferencePatchRequests()
+  it('revalidates personal preferences and saves each change to its owner, including for an admin', async () => {
+    const { myAccount, myMemberUser, myUser, isAdmin } = wrapper.vm.$store.getters
+    expect(isAdmin).toBe(true)
+    expect(myAccount.settings.attributes.acceptPaymentsAutomatically).toBe(true)
+    expect(myMemberUser.attributes.notifications.group).toBe(true)
+    // Another session changed these after login populated the cache.
+    schema.accountSettings.findBy({ accountId: myAccount.id }).update({ acceptPaymentsAutomatically: false })
+    schema.memberUsers.find(myMemberUser.id).update({ notifications: { myAccount: true, group: false } })
+    await wrapper.vm.$router.push('/settings')
+    const page = wrapper.getComponent(EditSettings)
+    await waitFor(() => page.text().includes(wrapper.vm.$t('acceptPaymentsAutomatically')))
+    await waitFor(() => page.find('.inline-banner').exists())
+    expect(getToggle(page, wrapper.vm.$t('acceptPaymentsAutomatically')).attributes('aria-checked')).toBe('false')
+    expect(getToggle(page, wrapper.vm.$t('groupNotifications')).attributes('aria-checked')).toBe('false')
+    expect(page.text()).toContain(wrapper.vm.$t('nfcTags'))
+    expect(page.text()).not.toContain(wrapper.vm.$t('transferMethods'))
+    expect(page.text()).not.toContain(wrapper.vm.$t('creditLimit'))
+    const status = getExpansion(page, wrapper.vm.$t('accountStatusAndDeletion'))
+    expect(status.attributes('aria-expanded')).toBe('false')
+    await status.trigger('click')
+    expect(page.text()).toContain(wrapper.vm.$t('disableAccount'))
+    expect(page.text()).not.toContain(wrapper.vm.$t('suspendAccount'))
+
+    await getToggle(page, wrapper.vm.$t('acceptPaymentsAutomatically')).trigger('click')
+    expect((await readPatch(`${accountUrl(myAccount.id)}/settings`)).attributes)
+      .toEqual({ acceptPaymentsAutomatically: true })
+
+    await getButton(page, wrapper.vm.$t('weekly')).trigger('click')
+    expect((await readPatch(memberUserUrl(myMemberUser.id))).attributes).toEqual({ emails: { group: 'weekly' } })
+
+    const language = page.getComponent(QSelect)
+    expect(language.props('modelValue')).toBe('ca')
+    await language.setValue('es')
+    expect((await readPatch(`${config.SOCIAL_URL}/users/${myUser.id}`)).attributes).toEqual({ language: 'es' })
+    await waitFor(() => wrapper.vm.$i18n.locale, 'es')
   })
 
-  it("initializes account settings from the revalidated resource", async () => {
-    await wrapper.vm.$router.push("/home")
-    const account = wrapper.vm.$store.getters.myAccount
-    await wrapper.vm.$store.dispatch("accounts/load", {
-      id: account.id,
-      group: wrapper.vm.$store.getters.myMember.group.attributes.code,
-      include: "settings,currency,currency.settings",
+  it('adds, renames without a second scan and deletes NFC tags, keeping the others', async () => {
+    const { id } = wrapper.vm.$store.getters.myAccount
+    const url = `${accountUrl(id)}/settings`
+    schema.accountSettings.findBy({ accountId: id }).update({
+      tags: [{ id: 'card', name: 'Card', updated: new Date().toJSON(), __value__: '13:57:9b:df' }]
     })
-    expect(wrapper.vm.$store.getters["accounts/current"].settings.attributes.acceptPaymentsAutomatically)
-      .toBe(true)
-    // Keep the cached value stale so the settings page must wait for server revalidation.
-    // Mirage's schema types do not expose registered models.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ;(server.schema as any).accountSettings.findBy({ accountId: account.id }).update({
-      acceptPaymentsAutomatically: false,
+    // Leave the page so it loads the existing tag.
+    await wrapper.vm.$router.push('/home')
+    await wrapper.vm.$router.push('/settings')
+    await waitFor(() => wrapper.findComponent(NfcTagsList).exists())
+    const list = wrapper.getComponent(NfcTagsList)
+    await waitFor(() => list.text().includes('Card'))
+    const tagItem = (name: string) => list.findAllComponents(QItem).find(item => item.text().includes(name))
+    const editor = () => list.findAllComponents(QDialog).find(dialog => dialog.props('modelValue'))
+    const addTag = getButton(list, wrapper.vm.$t('addTag'))
+    await addTag.trigger('click')
+    await getInput(editor(), wrapper.vm.$t('name')).setValue('Wallet')
+    await editor().getComponent(NfcTagInput).get('input').trigger('click')
+    editor().getComponent(NfcTagScanner).vm.$emit('detected', '24:68:ac:ef')
+    await waitFor(() => editor().getComponent(NfcTagInput).props('modelValue'), '24:68:ac:ef')
+    const resume = pauseRequests('/settings')
+    await getButton(editor(), wrapper.vm.$t('save')).trigger('click')
+    expect(addTag.props('disable')).toBe(true)
+    resume()
+    expect((await readPatch(url)).attributes).toEqual({
+      tags: [{ id: 'card', name: 'Card' }, { name: 'Wallet', value: '24:68:ac:ef' }]
     })
-    await wrapper.vm.$router.push("/settings")
-    await waitFor(
-      () => settingsPage().findComponent(AccountSettingsFields).exists(),
-      true,
-      "Revalidated account settings should render",
-    )
-    const fields = settingsPage().getComponent(AccountSettingsFields)
-    const automaticPayments = fields.findAllComponents(ToggleItem).find(
-      item => item.props("label") === i18n.global.t("acceptPaymentsAutomatically"),
-    )
-    expect(automaticPayments?.props("modelValue")).toBe(false)
+    await waitFor(() => list.text().includes('Wallet'))
+    const walletId = list.props('modelValue').find(tag => tag.name === 'Wallet').id
+    expect(walletId).toBeTruthy()
+
+    await waitFor(() => addTag.props('disable'), false)
+    await tagItem('Wallet').findAllComponents(QBtn).find(button => button.props('icon') === 'edit').trigger('click')
+    await getInput(editor(), wrapper.vm.$t('name')).setValue('Keyring')
+    await getButton(editor(), wrapper.vm.$t('save')).trigger('click')
+    expect((await readPatch(url)).attributes).toEqual({
+      tags: [{ id: 'card', name: 'Card' }, { id: walletId, name: 'Keyring' }]
+    })
+
+    await waitFor(() => addTag.props('disable'), false)
+    await confirmAction(tagItem('Card'), wrapper.vm.$t('delete'))
+    expect((await readPatch(url)).attributes).toEqual({ tags: [{ id: walletId, name: 'Keyring' }] })
+    await waitFor(() => list.text().includes('Card'), false)
+    await wrapper.vm.$router.push('/home')
+    await wrapper.vm.$router.push('/settings')
+    await waitFor(() => wrapper.getComponent(EditSettings).text().includes('Keyring'))
+    expect(wrapper.getComponent(NfcTagsList).text()).not.toContain('Card')
   })
 
-  it("clears the maximum balance when the admin enters zero", async () => {
-    const maximum = settingsPage().findAllComponents(InputUpdate)
-      .find(field => field.text().includes(i18n.global.t("maximumBalance")))!
-    await maximum.get("input").setValue("0")
-    await maximum.get("button").trigger("click")
-    await waitFor(() => wrapper.vm.$store.getters["accounts/current"].attributes.maximumBalance, false)
+  it('keeps queued admin changes with the original member across navigation', async () => {
+    const member = otherMember()
+    const account = member.account
+    const path = adminSettings(member.code)
+    await wrapper.vm.$router.push(path)
+    expect(wrapper.findAll('.q-page nav a').map(link => link.attributes('href')))
+      .toEqual(['permissions', 'account-rules', 'notifications', 'status'].map(section => `${path}/${section}`))
+    await wrapper.get(`.q-page nav a[href="${path}/permissions"]`).trigger('click')
+    await waitFor(() => wrapper.text().includes(wrapper.vm.$t('transferMethods')))
+    expect(wrapper.get('.q-page').text()).toContain(account.code)
+
+    const resume = pauseRequests(`/accounts/${account.id}/settings`)
+    await getToggle(wrapper, wrapper.vm.$t('allowTagPayments')).trigger('click')
+    await wrapper.vm.$router.push(`${path}/account-rules`)
+    expect(wrapper.text()).toContain(wrapper.vm.$t('savingChanges'))
+    expect(wrapper.text()).not.toContain(wrapper.vm.$t('nfcTags'))
+    await getToggle(wrapper, wrapper.vm.$t('hideBalance')).trigger('click')
+    await updateLimit(wrapper.vm.$t('creditLimit'), '25')
+    const myCode = wrapper.vm.$store.getters.myMember.attributes.code
+    await wrapper.vm.$router.push(`${adminSettings(myCode)}/account-rules`)
+    resume()
+
+    await waitFor(() => schema.accounts.find(account.id).creditLimit, 250000)
+    expect(account.settings.attrs).toMatchObject({ allowTagPayments: false, hideBalance: true })
+    expect(wrapper.vm.$store.getters.myAccount.settings.attributes.hideBalance).toBeUndefined()
   })
 
-  it("scans a new NFC tag and renames it without a second scan", async () => {
-    await waitFor(() => settingsPage().findComponent(NfcTagsList).exists())
-    const list = settingsPage().getComponent(NfcTagsList)
-    const editor = () => list.findAllComponents(QDialog).find(dialog => dialog.props("modelValue"))
-    const save = () => editor().findAllComponents(QBtn)
-      .find(button => button.props("label") === i18n.global.t("save")).trigger("click")
+  it('distinguishes disabling a rule, restoring its default and clearing the maximum balance', async () => {
+    const { myMember, myAccount } = wrapper.vm.$store.getters
+    const url = accountUrl(myAccount.id)
+    await wrapper.vm.$router.push(`${adminSettings(myMember.attributes.code)}/account-rules`)
+    await waitFor(() => wrapper.findComponent(InputUpdate).exists())
+    const automatic = getToggle(wrapper, wrapper.vm.$t('enableAcceptPaymentsAfter2w'))
+    await automatic.trigger('click')
+    expect((await readPatch(`${url}/settings`)).attributes).toEqual({ acceptPaymentsAfter: 14 * 24 * 60 * 60 })
+    await automatic.trigger('click')
+    expect((await readPatch(`${url}/settings`)).attributes).toEqual({ acceptPaymentsAfter: 0 })
+    await automatic.trigger('click')
+    expect((await readPatch(`${url}/settings`)).attributes).toEqual({ acceptPaymentsAfter: null })
 
-    const addTag = list.findAllComponents(QBtn).find(button => button.props("label") === i18n.global.t("addTag"))
-    await addTag.trigger("click")
-    await editor().getComponent(QInput).get("input").setValue("Wallet")
-    await editor().getComponent(NfcTagInput).get("input").trigger("click")
-    editor().getComponent(NfcTagScanner).vm.$emit("detected", "24:68:ac:ef")
-    await waitFor(() => editor().getComponent(NfcTagInput).props("modelValue"), "24:68:ac:ef")
-    const resumeSave = pauseRequests("/settings")
-    await save()
-    expect(addTag.props("disable")).toBe(true)
-    resumeSave()
-    await waitFor(() => list.text().includes("Wallet"))
-
-    const wallet = list.findAllComponents(QItem).find(item => item.text().includes("Wallet"))
-    await wallet.findAllComponents(QBtn).find(button => button.props("icon") === "edit").trigger("click")
-    await editor().getComponent(QInput).get("input").setValue("Keyring")
-    await save()
-    await waitFor(() => list.text().includes("Keyring"))
-    await wrapper.vm.$router.push("/home")
-    await wrapper.vm.$router.push("/settings")
-    await waitFor(() => settingsPage().text().includes("Keyring"))
+    await updateLimit(wrapper.vm.$t('maximumBalance'), '0')
+    expect((await readPatch(url)).attributes).toEqual({ maximumBalance: false })
+    await waitFor(() => wrapper.vm.$store.getters.myAccount.attributes.maximumBalance, false)
   })
 
-  it("loads identity language and patches self preferences through their owners", async () => {
-    await waitFor(() => i18n.global.locale.value, "ca", "Login should apply the user language")
-    expect(settingsPage().find(".inline-banner").exists()).toBe(true)
-
-    const relationId = wrapper.vm.$store.getters.myMemberUser.id
-    const userId = wrapper.vm.$store.getters.myUser.id
-    notificationToggle().vm.$emit("update:modelValue", false)
-
-    await waitFor(
-      () => server.schema.memberUsers.find(relationId).notifications.myAccount,
-      false,
-      "Notification settings should patch the current member-user",
-      3000,
-    )
-
-    const language = settingsPage().findAllComponents(QSelect).find(
-      select => select.props("label") === i18n.global.t("language"),
-    )
-    await language.setValue({ label: "Español", value: "es" })
-
-    await waitFor(
-      () => server.schema.users.find(userId).language,
-      "es",
-      "Language should patch the current user",
-      3000,
-    )
-    expect(getMockPreferencePatchRequests()).toEqual([
-      `/social/GRP0/member-users/${relationId}`,
-      `/social/users/${userId}`,
-    ])
-  })
-
-  it("revalidates self preferences before editing them", async () => {
-    await wrapper.vm.$router.push("/home")
-    const relationId = wrapper.vm.$store.getters.myMemberUser.id
-    const group = wrapper.vm.$store.getters.myMember.group.attributes.code
-    const relation = server.schema.memberUsers.find(relationId)
-
-    relation.update({
-      notifications: { ...relation.notifications, group: true },
+  it('identifies the linked recipient and updates only that person’s notifications', async () => {
+    const member = otherMember()
+    const other = member.memberUsers.models[0]
+    // Created last but sorted first, so only the requested order selects it.
+    const recipient = schema.memberUsers.create({
+      id: '00000000-0000-4000-8000-000000000000',
+      member, user: server.create('user'),
+      notifications: { myAccount: true, group: true }, emails: { myAccount: true, group: 'monthly' }
     })
-    await wrapper.vm.$store.dispatch("member-users/load", { id: relationId, group })
-
-    // Simulate a preference changed by an unsubscribe link or another session.
-    relation.update({
-      notifications: { ...relation.notifications, group: false },
+    // Cache both links so the last cached user differs from the first sorted result.
+    await wrapper.vm.$store.dispatch('member-users/loadList', {
+      group: 'GRP0', filter: { member: member.id }, sort: 'id', include: 'user'
     })
-    await wrapper.vm.$router.push("/settings")
-    await waitFor(
-      () => groupNotificationToggle()?.props("modelValue"),
-      false,
-      "Revalidated member-user preferences should render",
-    )
+    await wrapper.vm.$router.push(`${adminSettings(member.code)}/notifications`)
+    await waitFor(() => wrapper.get('.q-page').text().includes(recipient.user.email))
+    expect(wrapper.findComponent(QSelect).exists()).toBe(false)
+    expect(wrapper.find('.q-page .inline-banner').exists()).toBe(false)
 
-    const myAccount = notificationToggle()
-    const nextMyAccount = !myAccount?.props("modelValue")
-    myAccount?.vm.$emit("update:modelValue", nextMyAccount)
-    await waitFor(
-      () => server.schema.memberUsers.find(relationId).notifications.myAccount,
-      nextMyAccount,
-      "Changed preferences should patch the current member-user",
-      3000,
-    )
-    expect(server.schema.memberUsers.find(relationId).notifications.group).toBe(false)
-  })
-
-  it("uses the first relation for admin editing and hides identity-only controls", async () => {
-    expect(wrapper.vm.$store.getters.isAdmin).toBe(true)
-    const currentMemberId = wrapper.vm.$store.getters.myMember.id
-    const targetMember = server.schema.members.all().models.find(
-      member => member.id !== currentMemberId && member.group.code === "GRP0",
-    )
-    const firstRelation = server.schema.memberUsers.where({ memberId: targetMember.id }).models
-      .sort((left, right) => left.id.localeCompare(right.id))[0]
-    firstRelation.update({
-      notifications: { ...firstRelation.notifications, myAccount: true },
-    })
-    const secondUser = server.create("user", { language: "it" })
-    const secondRelation = server.create("memberUser", {
-      id: "ffffffff-ffff-4fff-8fff-ffffffffffff",
-      user: secondUser,
-      member: targetMember,
-      notifications: { myAccount: true, group: true },
-    })
-
-    await wrapper.vm.$router.push(
-      `/groups/GRP0/admin/members/${targetMember.code}/settings`,
-    )
-    await waitFor(() => wrapper.vm.$route.name, "AdminEditSettings")
-    await waitFor(
-      () => wrapper.vm.$store.getters["member-users/currentList"]?.[0]?.relationships.member.data.id,
-      targetMember.id,
-      "Target member-user should load",
-    )
-    await waitFor(() => settingsPage().find(".inline-banner").exists(), false)
-
-    expect(settingsPage().findAllComponents(QSelect).some(
-      select => select.props("label") === i18n.global.t("language"),
-    )).toBe(false)
-    expect(settingsPage().find(".inline-banner").exists()).toBe(false)
-
-    notificationToggle().vm.$emit("update:modelValue", false)
-    await waitFor(
-      () => server.schema.memberUsers.find(firstRelation.id).notifications.myAccount,
-      false,
-      "Admin settings should patch the first UUID-sorted relation",
-      3000,
-    )
-
-    expect(server.schema.memberUsers.find(secondRelation.id).notifications.myAccount).toBe(true)
-    expect(getMockPreferencePatchRequests()).toEqual([
-      `/social/GRP0/member-users/${firstRelation.id}`,
-    ])
+    const url = memberUserUrl(recipient.id)
+    const path = new URL(url).pathname
+    const resumeFirst = pauseRequests(path)
+    const myAccount = getToggle(wrapper, wrapper.vm.$t('myAccountNotifications'))
+    const group = getToggle(wrapper, wrapper.vm.$t('groupNotifications'))
+    await myAccount.trigger('click')
+    await group.trigger('click')
+    // Let the first save finish while the second is still pending.
+    resumeFirst()
+    const resumeSecond = pauseRequests(path)
+    expect((await readPatch(url)).attributes).toEqual({ notifications: { myAccount: false } })
+    await waitFor(() =>
+      wrapper.vm.$store.getters['member-users/one'](recipient.id).attributes.notifications.myAccount, false)
+    await flushPromises()
+    expect(myAccount.attributes('aria-checked')).toBe('false')
+    expect(group.attributes('aria-checked')).toBe('false')
+    resumeSecond()
+    expect((await readPatch(url)).attributes).toEqual({ notifications: { group: false } })
+    expect(schema.memberUsers.find(other.id).notifications).toEqual({ myAccount: true, group: true })
   })
 })

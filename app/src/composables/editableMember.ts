@@ -51,6 +51,7 @@ export const useEditableMemberUser = (
 ) => {
   const store = useStore()
   const targetMemberUserId = ref<string>()
+  const loaded = ref(false)
 
   const myMemberUserId = computed<string | undefined>(() => store.getters.myMemberUser?.id)
   const memberId = computed(() => toValue(member)?.id)
@@ -63,24 +64,27 @@ export const useEditableMemberUser = (
   // Load the member-user relation before exposing it so cached preferences are revalidated.
   watch([memberId, groupCode, () => toValue(isSelf), myMemberUserId], async ([id, group, self, ownId]) => {
     targetMemberUserId.value = undefined
+    loaded.value = false
     if (id && group && self && ownId) {
       targetMemberUserId.value = await store.dispatch("member-users/load", {
         id: ownId,
         group,
         include: "user"
       })
+      loaded.value = true
     } else if (id && group && !self) {
-      await store.dispatch("member-users/loadList", {
+      const ids = await store.dispatch("member-users/loadList", {
         group,
         filter: { member: id },
         include: "user",
         sort: "id",
-        pageSize: 1
+        pageSize: 1,
+        onlyResources: true
       })
-      const relations = store.getters["member-users/currentList"] as EditableMemberUser[] | undefined
-      targetMemberUserId.value = relations?.[0]?.id
+      targetMemberUserId.value = ids[0]
+      loaded.value = true
     }
   }, {immediate: true})
 
-  return { resource }
+  return { resource, loaded }
 }

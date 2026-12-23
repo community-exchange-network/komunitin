@@ -3,7 +3,8 @@ import type { VueWrapper } from "@vue/test-utils";
 import FloatingBtn from '@/components/FloatingBtn.vue';
 import App from "../../../src/App.vue";
 import { mountComponent, requireText, requireTextExcerpt, waitFor } from "../utils";
-import { QItem, QSelect, QDialog, QBtn } from "quasar";
+import { confirmAction } from "../utils/controls"
+import { QItem, QSelect, QBtn } from "quasar";
 import { seeds } from "@/server";
 import SelectCategory from "@/components/SelectCategory.vue";
 import DeleteNeedBtn from "@/components/DeleteNeedBtn.vue";
@@ -139,10 +140,7 @@ describe("Needs", () => {
   it ("Deletes a need", async () => {
     await wrapper.vm.$router.push(`/groups/GRP0/needs/${editableNeed.attributes.code}`);
     await waitFor(() => wrapper.findComponent(DeleteNeedBtn).exists(), true, "Delete button should exist");
-    await wrapper.getComponent(DeleteNeedBtn).trigger("click");
-    await waitFor(() => wrapper.findComponent(QDialog).exists(), true, "Confirmation dialog should open");
-    const buttons = wrapper.getComponent(QDialog).findAllComponents(QBtn)
-    await buttons[1].trigger("click");
+    await confirmAction(wrapper.getComponent(DeleteNeedBtn), "Delete")
     await waitFor(() => wrapper.vm.$route.path, "/groups/GRP0/needs");
   })
 });

@@ -1,407 +1,70 @@
 <template>
-  <page-header 
-    :title="$t('settings')" 
-    balance 
-    :back="`/groups/${actualCode}/members/${actualMemberCode}`"
+  <page-header
+    :title="$t('settings')"
+    balance
+    :back="member && `/groups/${member.group.attributes.code}/members/${member.attributes.code}`"
   />
   <q-page-container class="row justify-center">
-    <q-page 
-      padding 
-      class="q-py-lg q-px-md col-12 col-sm-8 col-md-6"
-    >
+    <q-page padding class="q-py-lg q-px-md col-12 col-sm-8">
       <div class="q-pa-md bg-surface shadow-2 rounded-borders">
-
-        <account-header
-          v-if="isAdmin && account"
-          class="q-mb-md"
-          style="margin-left: -16px"
-          :account="account"
-          to=""
-        />
-    
-        <div v-if="isSelf">
-          <div class="text-label-medium-uppercase text-on-surface-medium q-mb-sm">
-            {{ $t('app') }}
-          </div>
-          <q-select
-            v-model="language"
-            standout
-            class="input-standout-light"
-            :options="langOptions"
-            :label="$t('language')"
-          />
-        </div>  
-        <account-settings-fields
-          v-if="account && accountSettings && defaultSettings"
-          v-model:settings="accountSettings"
-          :credit-limit="account.attributes.creditLimit"
-          :maximum-balance="account.attributes.maximumBalance"
-          :credit-limit-loading="creditLimitLoading"
-          :maximum-balance-loading="maximumBalanceLoading"
-    
-          class="q-pt-md"
-          :currency="account.currency"
-          :defaults="defaultSettings"
-          :indeterminate-states="isAdmin"
-          limits
-          @update:credit-limit="updateCreditLimit"
-          @update:maximum-balance="updateMaximumBalance"
-        />
-        <div 
-          v-if="effectiveSettings && effectiveSettings.allowTagPayments"
-          class="q-mt-lg"
-        >
-          <div class="text-label-medium-uppercase text-on-surface-medium q-mb-sm">
-            {{ $t('nfcTags') }}
-          </div>
-          <div class="text-body-medium text-on-surface-medium q-mb-sm">
-            {{ $t('nfcTagsText') }}
-          </div>
-          <nfc-tags-list
-            :model-value="account?.settings.attributes.tags ?? []"
-            :disable="savingTags"
-            @update:model-value="saveTags"
-          />
-        </div>
-        <div class="q-mt-lg">
-          <div class="text-label-medium-uppercase text-on-surface-medium">
-            {{ $t('notifications') }}
-          </div>
-          <div class="text-body-medium text-on-surface-medium q-mb-sm">
-            {{ $t('notificationsSettingsText') }}
-          </div>
-    
-          <notifications-banner
-            v-if="isSelf"
-            ref="notifications-banner"
-            :dismissable="false"
-            class="q-my-md inline-banner"
-            rounded
-          />
-          
-          <q-list>
-            <toggle-item 
-              v-model="notiMyAccount"
-              :label="$t('myAccountNotifications')"
-              :hint="$t('myAccountNotificationsHint')"
-              :disable="disableNotificationControls"
+        <div class="q-gutter-y-lg">
+          <div>
+            <div class="text-label-medium-uppercase text-on-surface-medium q-mb-sm">{{ $t('app') }}</div>
+            <q-select
+              :model-value="locale"
+              :options="languages"
+              :label="$t('language')"
+              standout
+              emit-value
+              map-options
+              class="input-standout-light"
+              @update:model-value="saveLanguage"
             />
-            <toggle-item 
-              v-model="notiGroup"
-              :label="$t('groupNotifications')"
-              :hint="$t('groupNotificationsHint')"
-              :disable="disableNotificationControls"
+          </div>
+          <member-communications :settings-context="settingsContext" />
+          <div v-if="settings" class="q-gutter-y-md">
+            <transfer-preferences-fields
+              :settings="settings"
+              :defaults="defaults"
+              @update:settings="saveSettings"
             />
-          </q-list>
+            <member-nfc-tags :settings-context="settingsContext" />
+          </div>
+          <q-expansion-item v-if="member" :label="$t('accountStatusAndDeletion')" header-class="q-px-none">
+            <member-account-status :settings-context="settingsContext" />
+          </q-expansion-item>
+          <save-changes :state="changes" class="q-py-md" />
         </div>
-        <div class="q-mt-lg">
-          <div class="text-label-medium-uppercase text-on-surface-medium">
-            {{ $t('emails') }}
-          </div>
-          <div class="text-body-medium text-on-surface-medium q-mb-sm">
-            {{ $t('emailsSettingsText') }}
-          </div>
-          <q-list>
-            <toggle-item 
-              v-model="emailMyAccount"
-              :label="$t('myAccountEmails')"
-              :hint="$t('myAccountEmailsHint')"
-            />
-            <toggle-btn-item
-              v-model="emailGroup"
-              :label="$t('groupEmails')"
-              :caption="$t('groupEmailsHint')"
-              :options="[
-                { label: $t('weekly'), value: 'weekly'},
-                { label: $t('monthly'), value: 'monthly'},
-                { label: $t('never'), value: 'never', off: true},
-              ]"
-            />
-          </q-list>  
-        </div>
-        <div class="q-mt-lg">
-          <div class="text-label-medium-uppercase text-on-surface-medium">
-            {{ $t('accountStatus') }}
-          </div>
-          <member-status-field 
-            v-if="member"
-            :member="member"
-          />
-        </div>
-        <div class="q-mt-lg">
-          <div class="text-label-medium-uppercase text-on-surface-medium">
-            {{ $t('deleteAccount') }}
-          </div>
-          <div class="text-body-medium text-on-surface-medium q-mb-sm">
-            {{ $t('deleteAccountText') }}
-          </div>
-          <div class="row justify-right q-mt-md">
-            <delete-member-btn
-              v-if="member"
-              class="q-ml-auto"
-              :member="member"
-              @delete="() => router.back()"
-            />  
-          </div>
-        </div>
-        <save-changes
-          ref="changes"
-          class="q-my-xl"
-        />
       </div>
     </q-page>
   </q-page-container>
 </template>
+
 <script setup lang="ts">
-import type { Ref} from 'vue';
-import { computed, ref, useTemplateRef, watch, watchEffect } from 'vue';
-import { useStore } from 'vuex';
-import { useRouter } from 'vue-router';
-import PageHeader from '../../layouts/PageHeader.vue';
-import ToggleItem from '../../components/ToggleItem.vue';
-import ToggleBtnItem from '../../components/ToggleBtnItem.vue';
-import SaveChanges from '../../components/SaveChanges.vue';
-import NfcTagsList from '../../components/NfcTagsList.vue';
-import NotificationsBanner from '@/components/NotificationsBanner.vue';
-import AccountHeader from '@/components/AccountHeader.vue';
-import AccountSettingsFields from './AccountSettingsFields.vue';
-import DeleteMemberBtn from './DeleteMemberBtn.vue';
-import MemberStatusField from './MemberStatusField.vue';
+import { useStore } from 'vuex'
+import PageHeader from '@/layouts/PageHeader.vue'
+import SaveChanges from '@/components/SaveChanges.vue'
+import langs, { type LangName } from '@/i18n'
+import type { User } from '@/store/model'
+import { useLocale } from '@/boot/i18n'
+import { useMemberSettingsContext } from '@/composables/useMemberSettings'
+import { useResource } from '@/composables/useResources'
+import MemberCommunications from './MemberCommunications.vue'
+import MemberAccountStatus from './MemberAccountStatus.vue'
+import TransferPreferencesFields from './account/TransferPreferencesFields.vue'
+import MemberNfcTags from './account/MemberNfcTags.vue'
 
-import type {LangName} from "../../i18n";
-import langs, { normalizeLocale} from "../../i18n";
-import type { AccountSettings, MailingFrequency, AccountTag, MemberUser, User, Account, Currency, CurrencySettings } from '../../store/model';
-import type { DeepPartial } from 'quasar';
-import { useLocale } from "../../boot/i18n"
-import { watchDebounced } from "@vueuse/shared";
-import { currencySettingsToAccountSettingsAttributes, useEffectiveSettings } from '@/composables/accountSettings';
-import { useResource } from '@/composables/useResources';
-import { useEditableMember, useEditableMemberUser } from '@/composables/editableMember';
-import { isEqual } from 'lodash-es';
-
-const props = defineProps<{
-  code?: string,
-  memberCode?: string
-}>()
+const settingsContext = useMemberSettingsContext()
+const { member, settings, defaults, changes, saveSettings } = settingsContext
 
 const store = useStore()
-const router = useRouter()
-
-const isAdmin = computed(() => store.getters.isAdmin || store.getters.isSuperadmin)
-
-type FullAccount = Account & {
-  settings: AccountSettings,
-  currency: Currency & {settings: CurrencySettings}
-}
-
-const myUser = computed<User | undefined>(() => store.getters.myUser)
-const { resource: member, isSelf } = useEditableMember(
-  () => props.code,
-  () => props.memberCode
-)
-
-const actualCode = computed(() => member.value?.group.attributes.code)
-const actualMemberCode = computed(() => member.value?.attributes.code)
-const { resource: memberUser } = useEditableMemberUser(member, isSelf)
-
-const accountId = computed(() => member.value?.relationships.account.data?.id)
-const accountOptions = computed(() => ({
-  id: accountId.value ?? null,
-  group: actualCode.value ?? "",
-  include: "settings,currency,currency.settings"
-}))
-const {
-  resource: account,
-  loaded: accountLoaded,
-  update: updateAccount
-} = useResource<FullAccount>("accounts", accountOptions)
-
-const accountSettings = ref<AccountSettings>()
-watch(accountLoaded, loaded => {
-  accountSettings.value = loaded ? account.value?.settings : undefined
-}, {immediate: true})
-
-const currencySettings = computed(() => account.value?.currency?.settings)
-
-const defaultSettings = computed(() => {
-  if (currencySettings.value) {
-    return {
-      attributes: currencySettingsToAccountSettingsAttributes(currencySettings.value)
-    }
-  } else {
-    return undefined
-  }
-})
-
-const userLanguage = computed(() => {
-  const lang = myUser.value?.attributes.language
-  return lang ? normalizeLocale(lang) : undefined
-})
-
-const langOptions = computed(() => {
-  return (Object.keys(langs) as LangName[]).map((lang: LangName) => ({label: langs[lang].label, value: lang}))
-})
-
-const changes = ref<typeof SaveChanges>()
-
-const saveAccountSettings = async (resource: DeepPartial<AccountSettings>) => {
-  const fn = () => store.dispatch("account-settings/update", {
-    id: account.value?.id,
-    group: actualCode.value,
-    resource
-  })
-  await changes.value?.save(fn)
-}
-
-const saveUser = async (resource: DeepPartial<User>) => {
-  const fn = () => store.dispatch("users/update", {
-    id: myUser.value?.id,
-    group: actualCode.value,
-    resource
-  })
-  await changes.value?.save(fn)
-}
-
-const saveMemberUser = async (resource: DeepPartial<MemberUser>) => {
-  const fn = () => store.dispatch("member-users/update", {
-    id: memberUser.value?.id,
-    group: actualCode.value,
-    resource
-  })
-  await changes.value?.save(fn)
-}
-
-// Account settings
-const savingTags = ref(false)
-const saveTags = async (tags: AccountTag[]) => {
-  savingTags.value = true
-  try {
-    await saveAccountSettings({
-      attributes: {
-        tags: tags.map(({ id, name, value }) => value ? { name, value } : { id, name }),
-      },
-    })
-  } finally {
-    savingTags.value = false
-  }
-}
-
-const attributesWithoutTags = ({ attributes }: AccountSettings) => {
-  const preferences = { ...attributes }
-  delete preferences.tags
-  return preferences
-}
-
-watch(accountSettings, async settings => {
-  if (settings && account.value) {
-    const attributes = attributesWithoutTags(settings)
-    if (!isEqual(attributes, attributesWithoutTags(account.value.settings))) {
-      await saveAccountSettings({ attributes })
-    }
-  }
-})
-
-// Credit limit & maximum balance
-const saveAccount = async (resource: DeepPartial<Account>, loading: Ref<boolean>) => {
-  try {
-    loading.value = true
-    const fn = () => updateAccount(resource)
-    await changes.value?.save(fn)
-  } finally {
-    loading.value = false
-  }
-}
-
-
-const creditLimitLoading = ref(false)
-const updateCreditLimit = (creditLimit: number) => {
-  if (creditLimit !== account.value?.attributes.creditLimit) {
-    return saveAccount({ attributes: { creditLimit } }, creditLimitLoading)
-  }
-}
-
-const maximumBalanceLoading = ref(false)
-const updateMaximumBalance = (maximumBalance: number | false) => {
-  if (maximumBalance !== account.value?.attributes.maximumBalance) {
-    return saveAccount({ attributes: { maximumBalance } }, maximumBalanceLoading)
-  }
-}
-
-
-// User and member-user settings
-
-const language = ref()
-
-const notiMyAccount = ref<boolean>()
-const notiGroup = ref<boolean>()
-
-
-const emailMyAccount = ref<boolean>()
-const emailGroup = ref<MailingFrequency>()
-
-watchEffect(() => {
-  const lang = userLanguage.value
-  language.value = lang ? {label: langs[lang].label, value: lang} : undefined
-})
-
-watchEffect(() => {
-  const notifications = memberUser.value?.attributes.notifications
-  notiMyAccount.value = notifications?.myAccount
-  notiGroup.value = notifications?.group
-
-  const emails = memberUser.value?.attributes.emails
-  emailMyAccount.value = emails?.myAccount
-  emailGroup.value = emails?.group
-})
-
+// The i18n boot keeps the locale in sync with the user's language.
 const locale = useLocale()
-
-watchDebounced(language, () => {
-  if (isSelf.value && language.value !== undefined && language.value.value !== userLanguage.value) {
-    saveUser({
-      type: "users",
-      id: myUser.value?.id,
-      attributes: { language: language.value.value },
-    })
-    locale.value = language.value.value
-  }
-}, {debounce: 1000})
-
-watchDebounced([notiMyAccount, notiGroup, emailMyAccount, emailGroup], () => {
-  const notis = memberUser.value?.attributes.notifications
-  const emails = memberUser.value?.attributes.emails
-  if (notiMyAccount.value !== undefined && notiMyAccount.value !== notis?.myAccount
-    || notiGroup.value !== undefined && notiGroup.value !== notis?.group
-    || emailMyAccount.value !== undefined && emailMyAccount.value !== emails?.myAccount
-    || emailGroup.value !== undefined && emailGroup.value !== emails?.group) {
-    saveMemberUser({
-      type: "member-users",
-      id: memberUser.value?.id,
-      attributes: {
-        notifications: {
-          myAccount: notiMyAccount.value,
-          group: notiGroup.value,
-        },
-        emails: {
-          myAccount: emailMyAccount.value,
-          group: emailGroup.value
-        }
-      }
-    })
-  }
-}, {debounce: 1000})
-
-const effectiveSettings = useEffectiveSettings(accountSettings, currencySettings)
-
-const notificationsBannerRef = useTemplateRef<InstanceType<typeof NotificationsBanner>>('notifications-banner')
-const disableNotificationControls = computed(() => {
-  return notificationsBannerRef.value?.show
-})
-
-</script>
-<style scoped lang="scss">
-.inline-banner {
-  border: solid 1px $separator-color;
+const { update: updateUser } = useResource<User>('users', { group: '' }, { immediate: false })
+const languages = Object.entries(langs).map(([value, { label }]) => ({ value, label }))
+const saveLanguage = (language: LangName) => {
+  const { id } = store.getters.myUser
+  locale.value = language
+  return changes.save(() => updateUser({ type: 'users', id, attributes: { language } }))
 }
-
-</style>
+</script>

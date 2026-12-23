@@ -1,27 +1,15 @@
 <template>
   <q-list>
-    <div 
-      v-if="!(modelValue?.length)" 
-      class="q-py-md text-on-surface"
-    >
+    <div v-if="!tags.length" class="q-py-md text-on-surface">
       {{ $t('noTags') }}
     </div>
-    <q-item 
-      v-for="tag in modelValue"
-      :key="tag.name"
-    >
+    <q-item v-for="tag in tags" :key="tag.id">
       <q-item-section avatar>
-        <q-icon 
-          name="nfc" 
-          color="icon"
-        />
+        <q-icon name="nfc" color="icon" />
       </q-item-section>
       <q-item-section>
         <q-item-label>{{ tag.name }}</q-item-label>
-        <q-item-label 
-          v-if="tag.updated"
-          caption
-        >
+        <q-item-label v-if="tag.updated" caption>
           {{ $formatDate(tag.updated) }}
         </q-item-label>
       </q-item-section>
@@ -33,13 +21,13 @@
             round
             icon="edit"
             :disable="disable"
-            @click="editTag(tag)"
+            @click="openTagDialog(tag)"
           />
           <delete-btn
             :disable="disable"
             @confirm="deleteTag(tag)"
           >
-            {{ $t('deleteNFCTagConfirmation', {name: tag.name}) }}
+            {{ $t('deleteNFCTagConfirmation', { name: tag.name }) }}
           </delete-btn>
         </div>
       </q-item-section>
@@ -51,7 +39,7 @@
       color="primary"
       :label="$t('addTag')"
       :disable="disable"
-      @click="addTag()"
+      @click="openTagDialog()"
     />
   </div>
   <q-dialog v-model="showDialog">
@@ -59,7 +47,7 @@
       <q-card-section>
         <div class="flex justify-between">
           <div class="text-title-large">
-            {{ actionLabel }}
+            {{ editingId ? $t('editTag') : $t('addTag') }}
           </div>
           <q-btn
             flat
@@ -77,7 +65,7 @@
           standout
           class="input-standout-light"
         />
-        <nfc-tag-input 
+        <nfc-tag-input
           v-model="tagValue"
           :label="$t('nfcTag')"
           :hint="$t('nfcTagHint')"
@@ -91,77 +79,43 @@
           color="primary"
           :label="$t('save')"
           :disable="disable || saveDisabled"
-          @click="saveTag()"
+          @click="saveTag"
         />
       </q-card-section>
     </q-card>
   </q-dialog>
 </template>
+
 <script setup lang="ts">
-import { computed, ref } from "vue"
-import DeleteBtn from "./DeleteBtn.vue"
-import NfcTagInput from "./NfcTagInput.vue"
-import { useI18n } from "vue-i18n"
-import type { AccountTag } from "@/store/model"
+import { computed, ref } from 'vue'
+import DeleteBtn from './DeleteBtn.vue'
+import NfcTagInput from './NfcTagInput.vue'
+import type { AccountTag } from '@/store/model'
 
-const props = defineProps<{
-  modelValue: AccountTag[]
-  disable?: boolean
-}>()
-
-const emit = defineEmits<{
-  (e: 'update:modelValue', value: AccountTag[]): void
-}>()
-
+defineProps<{ disable?: boolean }>()
+const tags = defineModel<AccountTag[]>({ required: true })
 const showDialog = ref(false)
-
-const { t } = useI18n()
-const action = ref<"add" | "edit">("add")
-const actionLabel = computed(() => action.value === "add" ? t('addTag') : t('editTag'))
-const editingTagIndex = ref<number>(-1)
-
-const tagName = ref("")
-const tagValue = ref("")
+const editingId = ref<string>()
+const tagName = ref('')
+const tagValue = ref('')
+const saveDisabled = computed(() => !tagName.value || (!editingId.value && !tagValue.value))
 
 const deleteTag = (tag: AccountTag) => {
-  emit('update:modelValue', props.modelValue.filter(t => t !== tag))
+  tags.value = tags.value.filter(item => item.id !== tag.id)
 }
 
-const addTag = () => {
-  action.value = "add"
-  editingTagIndex.value = -1
-  tagName.value = ""
-  tagValue.value = ""
-  showDialog.value = true
-}
-
-const editTag = (tag: AccountTag) => {
-  action.value = "edit"
-  editingTagIndex.value = props.modelValue.indexOf(tag)
-  tagName.value = tag.name
-  tagValue.value = ""
+const openTagDialog = (tag?: AccountTag) => {
+  editingId.value = tag?.id
+  tagName.value = tag?.name ?? ''
+  tagValue.value = ''
   showDialog.value = true
 }
 
 const saveTag = () => {
-  const tags = [...props.modelValue]
-  if (action.value === "edit") {
-    tags[editingTagIndex.value] = {
-      ...tags[editingTagIndex.value],
-      name: tagName.value,
-      ...(tagValue.value && { value: tagValue.value }),
-    }
-  } else {
-    tags.push({
-      name: tagName.value,
-      value: tagValue.value,
-    })
-  }
-  emit('update:modelValue', tags)
+  const tag = { id: editingId.value, name: tagName.value, value: tagValue.value || undefined }
+  tags.value = tag.id
+    ? tags.value.map(item => item.id === tag.id ? tag : item)
+    : [...tags.value, tag]
   showDialog.value = false
 }
-
-const saveDisabled = computed(() => !tagName.value || (action.value === "add" && !tagValue.value))
-
-
 </script>
