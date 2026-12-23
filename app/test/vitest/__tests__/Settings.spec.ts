@@ -1,6 +1,7 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { QBtn, QDialog, QItem, QSelect } from 'quasar'
 import App from '@/App.vue'
+import { i18n } from '@/boot/i18n'
 import InputUpdate from '@/components/InputUpdate.vue'
 import NfcTagInput from '@/components/NfcTagInput.vue'
 import NfcTagScanner from '@/components/NfcTagScanner.vue'
@@ -19,10 +20,18 @@ const schema = server.schema as any
 describe('Member settings', () => {
   let wrapper: VueWrapper
   let readPatch: ReturnType<typeof capturePatches>
+  const { t } = i18n.global
   const adminSettings = (code: string) => `/groups/GRP0/admin/members/${code}/settings`
+  const openAdminSection = (code: string, section: string) => wrapper.vm.$router.push(`${adminSettings(code)}/${section}`)
   const accountUrl = (id: string) => `${config.ACCOUNTING_URL}/GRP0/accounts/${id}`
   const memberUserUrl = (id: string) => `${config.SOCIAL_URL}/GRP0/member-users/${id}`
   const otherMember = () => schema.groups.findBy({ code: 'GRP0' }).members.models[1]
+
+  const expectTooltip = async (toggle: ReturnType<typeof getToggle>, expected: string) => {
+    await toggle.trigger('pointerenter')
+    await waitFor(() => document.querySelector('[role="tooltip"]')?.textContent, expected)
+    await toggle.trigger('pointerleave')
+  }
 
   const updateLimit = async (label: string, value: string) => {
     const field = wrapper.findAllComponents(InputUpdate).find(field => field.text().includes(label))
@@ -63,7 +72,11 @@ describe('Member settings', () => {
     expect(page.text()).toContain(wrapper.vm.$t('disableAccount'))
     expect(page.text()).not.toContain(wrapper.vm.$t('suspendAccount'))
 
+    // The choice is saved explicitly even when it matches the community default.
+    const note = wrapper.vm.$t('defaultIs', { value: wrapper.vm.$t('yes') })
+    expect(page.text()).toContain(note)
     await getToggle(page, wrapper.vm.$t('acceptPaymentsAutomatically')).trigger('click')
+    expect(page.text()).not.toContain(note)
     expect((await readPatch(`${accountUrl(myAccount.id)}/settings`)).attributes)
       .toEqual({ acceptPaymentsAutomatically: true })
 
@@ -126,6 +139,20 @@ describe('Member settings', () => {
     expect(wrapper.getComponent(NfcTagsList).text()).not.toContain('Card')
   })
 
+  it('distinguishes an explicit permission from an inherited one when both are on', async () => {
+    await openAdminSection(otherMember().code, 'permissions')
+    await waitFor(() => wrapper.text().includes(t('transferMethods')))
+
+    const inherited = getToggle(wrapper, t('allowPayments'))
+    const explicit = getToggle(wrapper, t('allowTagPayments'))
+    expect(inherited.attributes('aria-checked')).toBe('true')
+    expect(explicit.attributes('aria-checked')).toBe('true')
+    expect(inherited.attributes('aria-label')).toBe(t('communityDefault', { value: t('allowPayments') }))
+    expect(explicit.attributes('aria-label')).toBe(t('setForAccount', { value: t('allowTagPayments') }))
+    await expectTooltip(inherited, t('communityDefault', { value: t('yes') }))
+    await expectTooltip(explicit, t('setForAccount', { value: t('yes') }))
+  })
+
   it('keeps queued admin changes with the original member across navigation', async () => {
     const member = otherMember()
     const account = member.account
@@ -145,7 +172,7 @@ describe('Member settings', () => {
     await getToggle(wrapper, wrapper.vm.$t('hideBalance')).trigger('click')
     await updateLimit(wrapper.vm.$t('creditLimit'), '25')
     const myCode = wrapper.vm.$store.getters.myMember.attributes.code
-    await wrapper.vm.$router.push(`${adminSettings(myCode)}/account-rules`)
+    await openAdminSection(myCode, 'account-rules')
     resume()
 
     await waitFor(() => schema.accounts.find(account.id).creditLimit, 250000)
@@ -153,20 +180,29 @@ describe('Member settings', () => {
     expect(wrapper.vm.$store.getters.myAccount.settings.attributes.hideBalance).toBeUndefined()
   })
 
-  it('distinguishes disabling a rule, restoring its default and clearing the maximum balance', async () => {
+  it('overrides a rule, restores its default when choosing the same value and clears the maximum balance', async () => {
     const { myMember, myAccount } = wrapper.vm.$store.getters
     const url = accountUrl(myAccount.id)
-    await wrapper.vm.$router.push(`${adminSettings(myMember.attributes.code)}/account-rules`)
+    await openAdminSection(myMember.attributes.code, 'account-rules')
     await waitFor(() => wrapper.findComponent(InputUpdate).exists())
-    const automatic = getToggle(wrapper, wrapper.vm.$t('enableAcceptPaymentsAfter2w'))
-    await automatic.trigger('click')
-    expect((await readPatch(`${url}/settings`)).attributes).toEqual({ acceptPaymentsAfter: 14 * 24 * 60 * 60 })
+    const label = t('enableAcceptPaymentsAfter2w')
+    const automatic = getToggle(wrapper, label)
+    const note = t('defaultIs', { value: t('yes') })
+    await waitFor(() => automatic.attributes('aria-checked'), 'true')
     await automatic.trigger('click')
     expect((await readPatch(`${url}/settings`)).attributes).toEqual({ acceptPaymentsAfter: 0 })
+    expect(automatic.attributes('aria-checked')).toBe('false')
+    expect(automatic.attributes('aria-label')).toBe(t('setForAccount', { value: label }))
+    await expectTooltip(automatic, t('setForAccount', { value: t('no') }))
+    expect(wrapper.text()).toContain(note)
     await automatic.trigger('click')
     expect((await readPatch(`${url}/settings`)).attributes).toEqual({ acceptPaymentsAfter: null })
+    expect(automatic.attributes('aria-checked')).toBe('true')
+    expect(automatic.attributes('aria-label')).toBe(t('communityDefault', { value: label }))
+    expect(wrapper.text()).not.toContain(note)
+    await expectTooltip(getToggle(wrapper, t('hideBalance')), t('communityDefault', { value: t('no') }))
 
-    await updateLimit(wrapper.vm.$t('maximumBalance'), '0')
+    await updateLimit(t('maximumBalance'), '0')
     expect((await readPatch(url)).attributes).toEqual({ maximumBalance: false })
     await waitFor(() => wrapper.vm.$store.getters.myAccount.attributes.maximumBalance, false)
   })
@@ -184,7 +220,7 @@ describe('Member settings', () => {
     await wrapper.vm.$store.dispatch('member-users/loadList', {
       group: 'GRP0', filter: { member: member.id }, sort: 'id', include: 'user'
     })
-    await wrapper.vm.$router.push(`${adminSettings(member.code)}/notifications`)
+    await openAdminSection(member.code, 'notifications')
     await waitFor(() => wrapper.get('.q-page').text().includes(recipient.user.email))
     expect(wrapper.findComponent(QSelect).exists()).toBe(false)
     expect(wrapper.find('.q-page .inline-banner').exists()).toBe(false)
