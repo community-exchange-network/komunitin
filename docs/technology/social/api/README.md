@@ -25,7 +25,7 @@ Contact details are attributes of communities and members. Locations use GeoJSON
 
 Collection endpoints accept supported `filter`, `sort`, `page` and `include` parameters. The specification lists the fields available on each endpoint.
 
-* `filter[search]` searches text using trigram word similarity. Search results are ordered by relevance unless an explicit sort is supplied.
+* `filter[search]` matches substrings regardless of case or accents. One- and two-character queries keep the collection's usual order. Longer queries include fuzzy matches and rank all results by trigram word similarity. An explicit `sort` overrides this order.
 * Filters such as `filter[category]` and `filter[member]` narrow the posts collection. `filter[type]=offers` selects offers and `filter[type]=needs` selects needs.
 * Date comparisons use `filter[field][operator]=value`, with `gt`, `gte`, `lt` or `lte`. Posts support `created` and `expires`; members support `created`. Multiple comparisons are combined with `AND`.
 * `sort=-created` puts newer resources first. `sort=distance&near=longitude,latitude` puts nearby resources first on collections that support location ordering.

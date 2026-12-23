@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { config } from '../config';
 
 // List of supported languages. Must match the available translation files in src/i18n
-const LANGUAGES = ['ca', 'en', 'es', 'fr', 'it'];
+const LANGUAGES = ['ca', 'en', 'es', 'fr', 'it', 'ja'];
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 

@@ -5,19 +5,7 @@ export type SearchSource = Prisma.Sql | Prisma.Sql[]
 
 export type TrigramSearch = {
   where: Prisma.Sql
-  sort: Prisma.Sql
-}
-
-const sqlGreatest = (clauses: Prisma.Sql[]): Prisma.Sql => {
-  if (clauses.length === 0) {
-    throw new Error('Expected at least one trigram sort clause')
-  }
-
-  if (clauses.length === 1) {
-    return clauses[0]
-  }
-
-  return Prisma.sql`GREATEST(${Prisma.join(clauses, ', ')})`
+  sort?: Prisma.Sql
 }
 
 export const normalizeSearchInput = (value: string | string[] | undefined): string | undefined => {
@@ -40,17 +28,24 @@ export const buildTrigramSearch = (
   searchSource: SearchSource,
   queryText: string | string[] | undefined,
 ): TrigramSearch | null => {
-  const query = normalizeSearchInput(queryText)
-  if (!query) {
+  const input = normalizeSearchInput(queryText)
+  if (!input) {
     return null
   }
 
-  const searchColumns = Array.isArray(searchSource) ? searchSource : [searchSource]
-  const where = searchColumns.map((searchColumn) => Prisma.sql`${searchColumn} %> ${query}`)
-  const sort = searchColumns.map((searchColumn) => Prisma.sql`word_similarity(${query}, ${searchColumn})`)
+  const query = Prisma.sql`normalize_search_text(${input})`
+  const columns = Array.isArray(searchSource) ? searchSource : [searchSource]
+  const contains = sqlOr(columns.map(column => Prisma.sql`${column} LIKE '%' || ${query} || '%'`))
 
+  // Short fragments have no complete trigram. Keep the collection's usual order.
+  if (input.length < 3) {
+    return { where: contains }
+  }
+
+  const fuzzy = sqlOr(columns.map(column => Prisma.sql`${column} %> ${query}`))
+  const scores = columns.map(column => Prisma.sql`word_similarity(${query}, ${column})`)
   return {
-    where: sqlOr(where),
-    sort: sqlGreatest(sort)
+    where: sqlOr([contains, fuzzy]),
+    sort: Prisma.sql`GREATEST(${Prisma.join(scores)}) DESC`
   }
 }
