@@ -1,4 +1,8 @@
 {
+  "accountPermissions": "アカウントの権限",
+  "accountPreferences": "アカウント設定",
+  "notificationsAndEmail": "通知とメール",
+  "noLinkedUser": "このアカウントに関連付けられているユーザーはいません。",
   "administration": "管理",
   "editGroup": "コミュニティを編集",
   "editGroupText": "交換コミュニティの基本情報を設定します。",
@@ -7,7 +11,7 @@
   "invalidCurrencyValue": "通貨の価値が無効です。n/dの形式で入力してください。",
   "groupSettings": "コミュニティ設定",
   "categories": "カテゴリー",
-  "signupSettings": "登録設定",
+  "signupSettings": "登録",
   "signupSettingsText": "登録手続きに関する設定を行います。",
   "enableTermsOfUse": "利用規約",
   "enableTermsOfUseHint": "登録前に利用規約への同意を必須にします。",
@@ -115,6 +119,5 @@
   "disableGroup": "コミュニティを無効にする",
   "groupStatus": "コミュニティの状態",
   "groupStatusText": "危険な操作",
-  "groupStatusUpdated": "コミュニティの状態を更新しました。",
-  "refresh": "更新"
+  "groupStatusUpdated": "コミュニティの状態を更新しました。"
 }

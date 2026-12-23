@@ -119,6 +119,5 @@
   "disableGroup": "Disable Community",
   "groupStatus": "Community Status",
   "groupStatusText": "Danger zone.",
-  "groupStatusUpdated": "Community status updated successfully.",
-  "refresh": "Refresh"
+  "groupStatusUpdated": "Community status updated successfully."
 }

@@ -197,6 +197,7 @@ describe('Community settings', () => {
     ]) {
       await confirmAction(status, wrapper.vm.$t(action))
       await waitFor(() => status.text().includes(wrapper.vm.$t(message)), true)
+      await waitFor(() => status.getComponent(QBtn).props('loading'), false)
     }
   })
 
@@ -221,31 +222,58 @@ describe('Community settings', () => {
     }
   })
 
-  it('reports rejected saves without retrying and recovers from temporary failures', async () => {
+  it('recovers from temporary failures but keeps a warning after a rejected save', async () => {
     await openSection('signup')
     const input = getInput(wrapper, wrapper.vm.$t('minOffers'))
     const statusBar = wrapper.getComponent(SaveChanges)
-    vi.useFakeTimers()
-    onTestFinished(() => { vi.useRealTimers() })
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     onTestFinished(() => errors.mockRestore())
+
+    const { restore } = failPatches(`${social}/settings`)
+    await input.setValue('3')
+    await waitFor(() => statusBar.text().includes(wrapper.vm.$t('retryNow')))
+    restore()
+    await waitFor(() => statusBar.text().includes(wrapper.vm.$t('changesSaved')))
+    await expectPatch(`${social}/settings`, { minOffers: 3 })
+
+    vi.useFakeTimers()
+    onTestFinished(() => { vi.useRealTimers() })
     vi.mocked(Notify.create).mockClear()
     const rejected = failPatches(`${social}/settings`, { status: 400, code: 'BadRequest' })
-    await input.setValue('3')
+    await input.setValue('4')
     await vi.advanceTimersByTimeAsync(10000)
-    expect(statusBar.text()).toContain(wrapper.vm.$t('errorSavingChanges'))
-    expect(statusBar.find('button').exists()).toBe(false)
+    expect(statusBar.text()).toContain(wrapper.vm.$t('someChangesNotSaved'))
+    expect(statusBar.text()).toContain(wrapper.vm.$t('refresh'))
     expect(rejected.attempts).toHaveLength(1)
     expect(Notify.create).toHaveBeenCalledWith(expect.objectContaining({ color: 'negative' }))
     rejected.restore()
     vi.useRealTimers()
 
-    const { restore } = failPatches(`${social}/settings`)
-    await input.setValue('4')
-    await waitFor(() => statusBar.find('button').exists(), true)
-    restore()
-    await waitFor(() => statusBar.text().includes(wrapper.vm.$t('changesSaved')), true)
-    await expectPatch(`${social}/settings`, { minOffers: 4 })
+    await input.setValue('5')
+    await expectPatch(`${social}/settings`, { minOffers: 5 })
+    await waitFor(() => statusBar.text().includes(wrapper.vm.$t('someChangesNotSaved')))
+    const reload = vi.spyOn(window.history, 'go').mockImplementation(() => {})
+    onTestFinished(() => reload.mockRestore())
+    await getButton(statusBar, wrapper.vm.$t('refresh')).trigger('click')
+    expect(reload).toHaveBeenCalledWith(0)
+  })
+
+  it.each(['before', 'after'])('warns when another resource is edited %s a retry is scheduled', async timing => {
+    await wrapper.vm.$router.push('/home')
+    await openSection('signup')
+    const statusBar = wrapper.getComponent(SaveChanges)
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    onTestFinished(() => errors.mockRestore())
+    const failed = failPatches(`${social}/settings`)
+    await getInput(wrapper, wrapper.vm.$t('minOffers')).setValue('2')
+    if (timing === 'after') {
+      await waitFor(() => statusBar.text().includes(wrapper.vm.$t('retryNow')))
+    }
+    await getInput(wrapper, wrapper.vm.$t('initialCredit')).setValue('30')
+    await expectPatch(`${accounting}/currency/settings`, { defaultInitialCreditLimit: 300000 })
+    expect(failed.attempts).toHaveLength(1)
+    await waitFor(() => statusBar.text().includes(wrapper.vm.$t('someChangesNotSaved')))
+    expect(statusBar.text()).toContain(wrapper.vm.$t('refresh'))
   })
 
   it('shows account controls for opt-in rules and hides community-disabled rules', async () => {

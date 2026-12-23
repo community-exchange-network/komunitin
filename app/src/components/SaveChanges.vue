@@ -19,11 +19,11 @@
     </div>
     <q-space />
     <q-btn
-      v-if="state.status === 'error' && state.retryAt"
-      :label="$t('retryNow')"
+      v-if="state.status === 'error'"
+      :label="state.retryAt ? $t('retryNow') : $t('refresh')"
       icon="refresh"
       flat
-      @click="state.retry()"
+      @click="state.retryAt ? state.retry() : $router.go(0)"
     />
   </div>
 </template>
@@ -41,6 +41,6 @@ const message = computed(() => ({
   idle: t('noChanges'),
   saving: t('savingChanges'),
   saved: t('changesSaved'),
-  error: t('errorSavingChanges')
+  error: state.retryAt ? t('errorSavingChanges') : t('someChangesNotSaved')
 })[state.status])
 </script>

@@ -118,6 +118,5 @@
   "disableGroup": "Desactivar comunitat",
   "groupStatus": "Estat de la comunitat",
   "groupStatusText": "Zona de perill.",
-  "groupStatusUpdated": "Estat de la comunitat actualitzat correctament.",
-  "refresh": "Actualitzar"
+  "groupStatusUpdated": "Estat de la comunitat actualitzat correctament."
 }

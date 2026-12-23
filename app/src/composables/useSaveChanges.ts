@@ -13,13 +13,14 @@ const nonRetryableCodes = new Set<string>([
   KErrorCode.NotImplemented
 ])
 
-/** Serialize saves; known permanent errors stop retries. New edits replace failed retries. */
+/** Serialize saves. Later edits can target different resources, so they can't clear a failed save. */
 export const useSaveChanges = () => {
   const state = reactive({ status: 'idle' as 'idle' | 'saving' | 'saved' | 'error', retryAt: 0 })
   const retryDelay = ref(1000)
   let pending = Promise.resolve()
   let revision = 0
   let lastAction: SaveAction
+  let hasFailedChanges = false
   let active = true
   onScopeDispose(() => { active = false })
 
@@ -37,20 +38,19 @@ export const useSaveChanges = () => {
     const request = pending.then(async () => {
       try {
         await action()
-        if (current === revision) {
-          state.status = 'saved'
-        }
       } catch (error) {
-        // An older failure is still reported, but must never be retried after newer edits.
-        if (current === revision) {
-          state.status = 'error'
-          if (active && !nonRetryableCodes.has(KError.getKError(error).code)) {
-            state.retryAt = Date.now() + retryDelay.value
-            start()
-            retryDelay.value = Math.min(retryDelay.value * 2, 60000)
-          }
+        if (current === revision && active && !nonRetryableCodes.has(KError.getKError(error).code)) {
+          state.retryAt = Date.now() + retryDelay.value
+          start()
+          retryDelay.value = Math.min(retryDelay.value * 2, 60000)
+        } else {
+          hasFailedChanges = true
         }
         throw error
+      } finally {
+        if (current === revision) {
+          state.status = hasFailedChanges || state.retryAt ? 'error' : 'saved'
+        }
       }
     })
     // Keep the queue moving after a failure without hiding it from the caller.
@@ -58,6 +58,8 @@ export const useSaveChanges = () => {
     return request
   }
   const save = (action: SaveAction) => {
+    // A new edit cancels the scheduled retry of the previous action.
+    if (state.retryAt) hasFailedChanges = true
     retryDelay.value = 1000
     return enqueue(action)
   }
