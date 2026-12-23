@@ -2,7 +2,7 @@
 
 ## Scope
 
-`accounting/` is the TypeScript accounting service: Node.js 22, Express, Prisma/PostgreSQL, JSON:API serialization, OAuth2 JWT auth, tenant isolation, Stellar ledger operations, Credit Commons integration, and top-up support.
+`accounting/` is the TypeScript accounting service: Node.js 24, Express, Prisma/PostgreSQL, JSON:API serialization, OAuth2 JWT auth, tenant isolation, Stellar ledger operations, Credit Commons integration, and top-up support.
 
 ## Commands
 
