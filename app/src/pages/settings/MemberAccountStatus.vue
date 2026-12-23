@@ -1,6 +1,6 @@
 <template>
   <section v-if="member" class="q-gutter-y-lg">
-    <h1 v-if="admin" class="text-title-medium q-ma-none">{{ $t('accountStatus') }}</h1>
+    <h1 v-if="admin" class="text-title-medium q-mb-none">{{ $t('accountStatus') }}</h1>
     <member-status-field :member="member" :admin="admin" />
     <div>
       <div class="text-label-medium-uppercase text-on-surface-medium">{{ $t('deleteAccount') }}</div>

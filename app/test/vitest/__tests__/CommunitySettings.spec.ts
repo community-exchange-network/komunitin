@@ -293,7 +293,7 @@ describe('Community settings', () => {
     expect(limit().exists()).toBe(false)
     expect(toggle(credit)).toBeUndefined()
     const account = () => store.getters['accounts/current'].settings.attributes
-    for (const value of [14 * 24 * 60 * 60, 0, null]) {
+    for (const value of [0, null]) {
       await getToggle(wrapper, delay).trigger('click')
       await waitFor(() => account().acceptPaymentsAfter === value)
     }

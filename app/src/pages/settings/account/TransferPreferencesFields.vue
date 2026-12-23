@@ -3,39 +3,44 @@
     {{ $t('paymentRequests') }}
   </div>
   <toggle-item
-    :model-value="settings.acceptPaymentsAutomatically"
-    :label="$t('acceptPaymentsAutomatically')"
-    :hint="$t('acceptPaymentsHint')"
-    :default-value="defaults?.acceptPaymentsAutomatically"
-    :toggle-indeterminate="indeterminateStates"
-    @update:model-value="toggleAutomatic"
-  />
-  <toggle-item
-    :model-value="settings.acceptExternalPaymentsAutomatically"
-    :label="$t('acceptExternalPaymentsAutomatically')"
-    :hint="$t('acceptExternalPaymentsAutomaticallyHint')"
-    :default-value="defaults?.acceptExternalPaymentsAutomatically"
-    :toggle-indeterminate="indeterminateStates"
-    @update:model-value="toggleExternal"
+    v-for="field in fields"
+    :key="field.key"
+    :model-value="settings[field.key]"
+    :label="field.label"
+    :hint="field.hint"
+    :default-value="defaults?.[field.key]"
+    :override="!personal"
+    @update:model-value="emit('update:settings', { [field.key]: $event })"
   />
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import ToggleItem from '@/components/ToggleItem.vue'
 import type { AccountSettings } from '@/store/model'
 
 defineProps<{
   settings: AccountSettings['attributes']
   defaults?: AccountSettings['attributes']
-  // Members choose on/off; admins may also reset to the community default.
-  indeterminateStates?: boolean
+  // Members' choices are always explicit, so later changes in the defaults can't undo them.
+  personal?: boolean
 }>()
 const emit = defineEmits<{
   'update:settings': [attributes: Partial<AccountSettings['attributes']>]
 }>()
 
-const toggleAutomatic = (acceptPaymentsAutomatically: boolean | null) =>
-  emit('update:settings', { acceptPaymentsAutomatically })
-const toggleExternal = (acceptExternalPaymentsAutomatically: boolean | null) =>
-  emit('update:settings', { acceptExternalPaymentsAutomatically })
+const { t } = useI18n()
+const fields = computed(() => [
+  {
+    key: 'acceptPaymentsAutomatically',
+    label: t('acceptPaymentsAutomatically'),
+    hint: t('acceptPaymentsHint')
+  },
+  {
+    key: 'acceptExternalPaymentsAutomatically',
+    label: t('acceptExternalPaymentsAutomatically'),
+    hint: t('acceptExternalPaymentsAutomaticallyHint')
+  }
+] as const)
 </script>
