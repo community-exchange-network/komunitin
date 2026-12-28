@@ -1808,8 +1808,8 @@ packages:
     resolution: {integrity: sha512-QFLV0taWQOZtvIRIAdBChesmogZrtuXvVWsFHZTk2SU+anspqZ2vMnoLg7IE1+Uk16N19APic1BuF8bC8c2m5g==}
     engines: {node: '>=8'}
 
-  hono@4.13.23:
-    resolution: {integrity: sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==}
+  hono@4.13.28:
+    resolution: {integrity: sha512-LasKPaq2ZPkVTAOZj374th7lD1UXJx3Pl6dBmGzMi1KAoLd9JIiRABP8mlA3oKKF5JQmVD3EtBMUjVY6CtCwtw==}
     engines: {node: '>=16.9.0'}
 
   hookable@5.5.3:
@@ -3439,9 +3439,9 @@ snapshots:
       lodash.isfunction: 3.0.9
       lodash.isnil: 4.0.0
 
-  '@hono/node-server@1.19.11(hono@4.13.23)':
+  '@hono/node-server@1.19.11(hono@4.13.28)':
     dependencies:
-      hono: 4.13.23
+      hono: 4.13.28
 
   '@inquirer/ansi@2.1.1': {}
 
@@ -3563,13 +3563,13 @@ snapshots:
       '@electric-sql/pglite': 0.4.1
       '@electric-sql/pglite-socket': 0.1.1(@electric-sql/pglite@0.4.1)
       '@electric-sql/pglite-tools': 0.3.1(@electric-sql/pglite@0.4.1)
-      '@hono/node-server': 1.19.11(hono@4.13.23)
+      '@hono/node-server': 1.19.11(hono@4.13.28)
       '@prisma/get-platform': 7.2.0
       '@prisma/query-plan-executor': 7.2.0
       '@prisma/streams-local': 0.1.2
       foreground-child: 3.3.1
       get-port-please: 3.2.0
-      hono: 4.13.23
+      hono: 4.13.28
       http-status-codes: 2.3.0
       pathe: 2.0.3
       proper-lockfile: 4.1.2
@@ -3997,7 +3997,7 @@ snapshots:
 
   '@types/whatwg-url@8.2.2':
     dependencies:
-      '@types/node': 26.1.2
+      '@types/node': 24.19.5
       '@types/webidl-conversions': 7.0.3
 
   abort-controller@3.0.0:
@@ -4757,7 +4757,7 @@ snapshots:
 
   hexoid@1.0.0: {}
 
-  hono@4.13.23: {}
+  hono@4.13.28: {}
 
   hookable@5.5.3: {}
 
