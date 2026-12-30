@@ -287,7 +287,7 @@
   "sendPaymentText": "送る相手と内容、自分のアカウントから送る数量を入力してください。",
   "receivePaymentText": "送ってくれる相手と内容、自分のアカウントに受け取る数量を入力してください。",
   "selectPayee": "送信先",
-  "defaultIs": "デフォルト：{value}",
+  "defaultIs": "コミュニティのデフォルト：{value}",
   "yes": "はい",
   "no": "いいえ",
   "accountCode": "アカウントコード",

@@ -1,6 +1,6 @@
 <template>
   <section class="q-gutter-y-lg">
-    <h1 class="text-title-medium q-ma-none">{{ $t('accountPreferences') }}</h1>
+    <h1 class="text-title-medium q-mb-none">{{ $t('accountPreferences') }}</h1>
     <template v-if="settings && account">
       <account-preferences-fields
         :settings="settings"

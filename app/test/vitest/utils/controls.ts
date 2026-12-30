@@ -2,7 +2,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { QBtn, QDialog, QExpansionItem, QInput } from 'quasar'
 import { assert } from 'vitest'
 import ConfirmBtn from '@/components/ConfirmBtn.vue'
-import ToggleItem from '@/components/ToggleItem.vue'
+import OverrideToggle from '@/components/OverrideToggle.vue'
 
 type Scope = Pick<VueWrapper, 'findAllComponents'>
 
@@ -19,8 +19,8 @@ export const getButton = (scope: Scope, label: string) => byLabel(scope.findAllC
 export const getInput = (scope: Scope, label: string) => byLabel(scope.findAllComponents(QInput), label)
   .get<HTMLInputElement | HTMLTextAreaElement>('input, textarea')
 
-/** Get the switch for a labeled toggle. */
-export const getToggle = (scope: Scope, label: string) => byLabel(scope.findAllComponents(ToggleItem), label)
+/** Get the switch for a labeled toggle, either in a list item or in a permissions matrix. */
+export const getToggle = (scope: Scope, label: string) => byLabel(scope.findAllComponents(OverrideToggle), label)
   .get('[role="switch"]')
 
 /** Get the header that expands or collapses a labeled section. */

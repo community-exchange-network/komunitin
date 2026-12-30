@@ -1,6 +1,6 @@
 <template>
   <section class="q-gutter-y-lg">
-    <h1 class="text-title-medium q-ma-none">{{ $t('accountPermissions') }}</h1>
+    <h1 class="text-title-medium q-mb-none">{{ $t('accountPermissions') }}</h1>
     <account-permissions-fields
       v-if="settings"
       :settings="settings"

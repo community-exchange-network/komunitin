@@ -26,6 +26,7 @@
             <transfer-preferences-fields
               :settings="settings"
               :defaults="defaults"
+              personal
               @update:settings="saveSettings"
             />
             <member-nfc-tags :settings-context="settingsContext" />

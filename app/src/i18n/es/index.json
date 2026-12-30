@@ -288,7 +288,7 @@
   "selectPayee": "A",
   "send": "Enviar",
   "receive": "Recibir",
-  "defaultIs": "Por defecto: {value}",
+  "defaultIs": "Por defecto en la comunidad: {value}",
   "yes": "Sí",
   "no": "No",
   "accountCode": "Número de cuenta",

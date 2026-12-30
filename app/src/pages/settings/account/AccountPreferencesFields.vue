@@ -3,7 +3,6 @@
     <transfer-preferences-fields
       :settings="settings"
       :defaults="defaults"
-      :indeterminate-states="!!defaults"
       @update:settings="emit('update:settings', $event)"
     />
     <toggle-item
@@ -12,7 +11,7 @@
       :label="$t('enableAcceptPaymentsAfter2w')"
       :hint="$t('enableAcceptPaymentsAfter2wHint')"
       :default-value="defaults && !!defaults.acceptPaymentsAfter"
-      :toggle-indeterminate="!!defaults"
+      override
       @update:model-value="toggleAcceptPaymentsAfter"
     />
     <div class="text-label-medium-uppercase text-on-surface-medium">
@@ -44,7 +43,7 @@
       :label="$t('hideBalance')"
       :hint="$t('hideBalanceHint')"
       :default-value="defaults?.hideBalance"
-      :toggle-indeterminate="!!defaults"
+      override
       @update:model-value="toggleHideBalance"
     />
   </div>

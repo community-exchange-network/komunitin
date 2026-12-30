@@ -286,7 +286,7 @@
   "selectPayee": "To",
   "send": "Send",
   "receive": "Receive",
-  "defaultIs": "Default: {value}",
+  "defaultIs": "Community default: {value}",
   "yes": "Yes",
   "no": "No",
   "accountCode": "Account code",

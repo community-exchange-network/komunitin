@@ -9,20 +9,28 @@
         {{ label }}
       </q-item-label>
       <q-item-label
-        v-if="caption"
+        v-if="hint"
         caption
       >
-        {{ caption }}
+        {{ hint }}
+      </q-item-label>
+      <q-item-label
+        v-if="note"
+        caption
+        class="text-italic"
+      >
+        {{ note }}
       </q-item-label>
     </q-item-section>
     <q-item-section avatar>
-      <q-toggle
-        v-model="value"
+      <override-toggle
+        :model-value="override ? modelValue : effectiveValue"
+        :default-value="override ? defaultValue : undefined"
         :true-value="trueValue"
         :false-value="falseValue"
-        :toggle-indeterminate="toggleIndeterminate"
-        :indeterminate-value="null"
+        :label="label"
         :disable="disable"
+        @update:model-value="emit('update:modelValue', $event)"
       />
     </q-item-section>
   </q-item>
@@ -30,46 +38,28 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import OverrideToggle, { type ToggleProps, type ToggleValue } from './OverrideToggle.vue'
 
-const props = withDefaults(defineProps<{
-  modelValue?: boolean | string | number
-  label: string
+const props = withDefaults(defineProps<ToggleProps & {
   hint?: string
-  trueValue?: boolean | string | number
-  falseValue?: boolean | string | number
-  defaultValue?: boolean | string | number
-  toggleIndeterminate?: boolean
-  disable?: boolean
+  // When enabled, choosing the community default clears the override.
+  override?: boolean
 }>(), {
   trueValue: true,
   falseValue: false,
   modelValue: undefined,
-  hint: undefined,
-  defaultValue: undefined,
-  toggleIndeterminate: false,
-  disable: false,
+  defaultValue: undefined
 })
 
 const emit = defineEmits<{
-  (e: "update:modelValue", value:  boolean | string | number | null): void
+  'update:modelValue': [value: ToggleValue | null]
 }>()
 
-const value = computed({
-  get: () => props.modelValue ?? (props.toggleIndeterminate ? null : props.defaultValue),
-  set: (value:  boolean | string | number | null) => emit("update:modelValue", value),
-})
-
 const { t } = useI18n()
-
-const caption = computed(() =>  {
-  let text = props.hint ?? ""
-  if (props.defaultValue !== undefined) {
-    if (text.length > 0) {
-      text += " "
-    }
-    const defValue = props.defaultValue === props.trueValue ? t("yes") : t("no")
-    text += "(" + t("defaultIs", { value: defValue }) + ")"
-  }
-  return text
+const effectiveValue = computed(() => props.modelValue ?? props.defaultValue)
+const note = computed(() => {
+  const { defaultValue, trueValue } = props
+  if (defaultValue === undefined || effectiveValue.value === defaultValue) return undefined
+  return t('defaultIs', { value: defaultValue === trueValue ? t('yes') : t('no') })
 })
 </script>
