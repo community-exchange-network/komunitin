@@ -38,19 +38,14 @@ export const initEmailChannel = (): (() => void) => {
     )),
 
     // User events
-    eventBus.on(EVENT_NAME.ValidationEmailRequested, async (event: EnrichedUserEvent) => 
-      handleEmailAddressEvent(
-        event,
-        event.data.email,
-        event.name === EVENT_NAME.ValidationEmailRequested ? event.data.signup?.language : undefined,
-        "message",
-        ctxValidationEmail
-    )),
+    eventBus.on(EVENT_NAME.ValidationEmailRequested, async (event: EnrichedUserEvent) =>
+      handleEmailAddressEvent(event, ctxValidationEmail)
+    ),
     eventBus.on(EVENT_NAME.PasswordResetRequested, async (event: Extract<EnrichedUserEvent, { name: 'PasswordResetRequested' }>) =>
-      handleEmailAddressEvent(event, event.data.email, undefined, "message", ctxPasswordResetEmail
-    )),
+      handleEmailAddressEvent(event, ctxPasswordResetEmail)
+    ),
     eventBus.on(EVENT_NAME.MemberDeletionRequested, async (event: Extract<EnrichedUserEvent, { name: 'MemberDeletionRequested' }>) =>
-      handleEmailAddressEvent(event, event.data.email, undefined, "message", ctxMemberDeletionEmail)
+      handleEmailAddressEvent(event, ctxMemberDeletionEmail)
     ),
 
     // Transfer events

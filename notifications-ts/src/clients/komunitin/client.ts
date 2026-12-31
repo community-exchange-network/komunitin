@@ -43,8 +43,8 @@ type MemberUserCollectionParams = {
 }
 
 export class KomunitinClient {
-  private async request(url: string) {
-    const response = await fetchWithAuth(url, { headers: jsonApiHeaders });
+  private async request(url: string, signal?: AbortSignal) {
+    const response = await fetchWithAuth(url, { headers: jsonApiHeaders, signal });
     return response.json();
   }
 
@@ -117,6 +117,13 @@ export class KomunitinClient {
   public async getMember(groupCode: string, memberId: string): Promise<Member> {
     const res = await this.get('social', `/${groupCode}/members/${memberId}`);
     return res.data;
+  }
+
+  /** Limit the wait for an optional language preference on account emails. */
+  public async getUserLanguage(userId: string) {
+    const url = this.getUrl('social', `/users/${encodeURIComponent(userId)}`)
+    const { data } = await this.request(url, AbortSignal.timeout(3000)) as { data: User }
+    return data.attributes.language
   }
 
   public async getMemberUsers(

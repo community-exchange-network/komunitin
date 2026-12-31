@@ -46,7 +46,9 @@
     "unsubscribe": "Unsubscribe from newsletter"
   },
   "offer": "Offer",
+  "offers": "offers",
   "need": "Want",
+  "needs": "wants",
   "app_name": "Komunitin",
   "notifications": {
     "post_expired_title": "{{type}} expired",

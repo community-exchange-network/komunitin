@@ -2,7 +2,7 @@
   <q-card>
     <q-card-section>
       <div class="text-label-medium-uppercase text-on-surface-low q-pl-md">
-        {{ t("deposit") }}
+        {{ t("topup") }}
       </div>
       <div class="row items-center justify-between q-pl-md">
         <span class="text-body-medium text-on-surface-medium">{{ t('topupDepositAmount') }}</span>
